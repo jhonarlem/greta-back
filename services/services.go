@@ -11,6 +11,7 @@ import (
 type Services struct {
 	TokenTTL time.Duration
 	Location *time.Location
+	PageSize int
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -24,9 +25,15 @@ func New(env *config.Env, app *laravel.App) Services {
 		location = time.FixedZone("COT", -5*60*60)
 	}
 
+	pageSize := env.Int("PAGINATION_PER_PAGE", 20)
+	if pageSize <= 0 {
+		pageSize = 20
+	}
+
 	return Services{
 		TokenTTL: time.Duration(hours) * time.Hour,
 		Location: location,
+		PageSize: pageSize,
 	}
 }
 
