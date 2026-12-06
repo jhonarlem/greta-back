@@ -2,14 +2,30 @@ package feature_test
 
 import (
 	"testing"
-
-	laravel "go.laravel.com"
+	"time"
 
 	"app/tests"
 )
 
-func TestTheAPIReportsLaravelsVersion(t *testing.T) {
+func TestTheAPIVersionEndpointReportsTheApplicationStatus(t *testing.T) {
 	client := tests.New(t)
 
-	client.GetJSON("/api/v1/version").AssertOK().AssertJSON(map[string]string{"laravel": laravel.Version})
+	client.GetJSON("/api/v1/version").
+		AssertOK().
+		AssertJSON(map[string]string{
+			"status":      "success",
+			"app_name":    "Greta Veterinaria API",
+			"version":     "1.0.0",
+			"environment": "testing",
+		}).
+		AssertJSONPathWhere("timestamp", func(value string) bool {
+			parsed, err := time.Parse(time.RFC3339, value)
+			if err != nil {
+				return false
+			}
+
+			_, offset := parsed.Zone()
+
+			return offset == -5*60*60
+		})
 }

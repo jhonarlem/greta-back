@@ -1,16 +1,43 @@
 package routes
 
 import (
-	laravel "go.laravel.com"
+	"time"
+
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"app/services"
 )
 
+const apiVersion = "1.0.0"
+
+type versionResponse struct {
+	Status      string `json:"status"`
+	AppName     string `json:"app_name"`
+	Version     string `json:"version"`
+	Environment string `json:"environment"`
+	Timestamp   string `json:"timestamp"`
+}
+
 func API(route *routing.Router, cfg *config.Config) {
+	authRoutes(route)
+	userRoutes(route)
+
 	route.Get("/version", version)
 }
 
-func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+// Version devuelve los datos basicos para saber que la API esta viva
+// El nombre sale de APP_NAME y el entorno sale de APP_ENV
+func version(r *web.Request) *web.Response {
+	cfg := config.From(r)
+
+	return web.JSON(versionResponse{
+		Status:      "success",
+		AppName:     cfg.App.Name,
+		Version:     apiVersion,
+		Environment: string(cfg.App.Env),
+		Timestamp:   date.Now(r).In(services.From(r).Location).Format(time.RFC3339),
+	})
 }

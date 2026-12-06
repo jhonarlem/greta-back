@@ -59,6 +59,9 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		Errors: web.Errors{
+			Render: renderError,
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
