@@ -22,6 +22,8 @@ type versionResponse struct {
 }
 
 func API(route *routing.Router, cfg *config.Config) {
+	authRoutes(route)
+
 	route.Get("/version", version)
 }
 
