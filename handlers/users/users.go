@@ -1,12 +1,83 @@
 package users
 
 import (
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
 	"app/services"
+	"app/support/mensajes"
 )
+
+type StoreRequest struct {
+	Name                 string      `json:"name" transform:"uppercase"`
+	Email                string      `json:"email" transform:"lowercase"`
+	Password             string      `json:"password"`
+	PasswordConfirmation string      `json:"password_confirmation"`
+	Role                 models.Role `json:"role"`
+	Active               *bool       `json:"active"`
+}
+
+func (f *StoreRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name,
+			rule.Required.Message(mensajes.Requerido),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("nombre"),
+		rule.Field(&f.Email,
+			rule.Required.Message(mensajes.Requerido),
+			rule.Email.Message(mensajes.EmailInvalido),
+			rule.Max(255).Message(mensajes.Maximo),
+			model.Unique[models.User]().Message(mensajes.CorreoDuplicado),
+		).Label("correo"),
+		rule.Field(&f.Password,
+			rule.Required.Message(mensajes.Requerido),
+			rule.Min(8).Message(mensajes.PasswordCorta),
+			hash.Password.Message(mensajes.PasswordLarga),
+			rule.Confirmed.Message(mensajes.PasswordNoCoincide),
+		).Label("contraseña"),
+		rule.Field(&f.Role,
+			rule.Required.Message(mensajes.Requerido),
+			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
+		).Label("rol"),
+	)
+}
+
+type UpdateRequest struct {
+	Name   validation.Sometimes[string]      `json:"name" transform:"uppercase"`
+	Email  validation.Sometimes[string]      `json:"email" transform:"lowercase"`
+	Role   validation.Sometimes[models.Role] `json:"role"`
+	Active validation.Sometimes[bool]        `json:"active"`
+
+	user *models.User
+}
+
+func (f *UpdateRequest) Rules() validation.Rules {
+	uniqueEmail := model.Unique[models.User]().Message(mensajes.CorreoDuplicado).Ignore(f.user)
+
+	return validation.For(f,
+		rule.Field(&f.Name,
+			rule.Required.Message(mensajes.Requerido),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("nombre"),
+		rule.Field(&f.Email,
+			rule.Required.Message(mensajes.Requerido),
+			rule.Email.Message(mensajes.EmailInvalido),
+			rule.Max(255).Message(mensajes.Maximo),
+			uniqueEmail,
+		).Label("correo"),
+		rule.Field(&f.Role,
+			rule.Required.Message(mensajes.Requerido),
+			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
+		).Label("rol"),
+	)
+}
 
 // Index lista los usuarios en paginas
 // El orden es por fecha de creacion y luego por id para que la pagina sea estable
@@ -20,4 +91,102 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(page)
+}
+
+// Show devuelve un usuario por el id de la ruta
+// Si el id no existe o no es un UUID valido el framework responde 404
+func Show(r *web.Request) *web.Response {
+	user, err := model.FromRoute[models.User](r, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": user})
+}
+
+// Update cambia solo los campos que llegan en el PATCH
+// El correo se valida como unico pero ignora el usuario que estamos editando
+func Update(r *web.Request) *web.Response {
+	user, err := model.FromRoute[models.User](r, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	form := UpdateRequest{user: &user}
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	err = model.Update(r, &user, db.Values{
+		"name":   form.Name,
+		"email":  form.Email,
+		"role":   form.Role,
+		"active": form.Active,
+	})
+	if err != nil {
+		if db.IsUniqueViolation(err) {
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.CorreoDuplicado)
+		}
+
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": user})
+}
+
+// Destroy desactiva el usuario en vez de borrarlo
+// No se borra fisicamente porque puede tener historial clinico o recibos
+// Tampoco dejamos que un admin se desactive a si mismo
+func Destroy(r *web.Request) *web.Response {
+	user, err := model.FromRoute[models.User](r, "user")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	current := models.CurrentUser(r)
+	if current != nil && current.ID == user.ID {
+		return web.Abortf(http.StatusConflict, "No puedes desactivar tu propio usuario")
+	}
+
+	if err := model.Update(r, &user, db.Values{"active": false}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// Store crea un usuario con la clave hasheada
+// Si el rol viene vacio la validacion falla antes de tocar la base
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[StoreRequest]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	hashed, err := hash.Make(r, form.Password)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	active := true
+	if form.Active != nil {
+		active = *form.Active
+	}
+
+	user := models.User{
+		Name:     form.Name,
+		Email:    form.Email,
+		Password: hashed,
+		Role:     form.Role,
+		Active:   active,
+	}
+	if err := model.Create(r, &user); err != nil {
+		if db.IsUniqueViolation(err) {
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.CorreoDuplicado)
+		}
+
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"data": user}).WithStatus(http.StatusCreated)
 }
