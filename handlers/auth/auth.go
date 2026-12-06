@@ -85,3 +85,23 @@ func Login(r *web.Request) *web.Response {
 		},
 	})
 }
+
+// Me devuelve el usuario que el guard encontro con el token
+// Si la ruta no tuviera el guard esto no deberia usarse
+func Me(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil {
+		return web.Abort(http.StatusUnauthorized)
+	}
+
+	return web.JSON(map[string]any{"data": user})
+}
+
+// Logout revoca el token actual para que no se pueda volver a usar
+func Logout(r *web.Request) *web.Response {
+	if err := actions.RevokeCurrentToken(r, r.BearerToken()); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}

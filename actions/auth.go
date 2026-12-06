@@ -48,3 +48,20 @@ func IssueToken(ctx context.Context, user *models.User, name string) (string, *m
 func RevokeToken(ctx context.Context, token *models.APIToken) error {
 	return model.Update(ctx, token, db.Values{"revoked_at": date.Now(ctx)})
 }
+
+// RevokeCurrentToken busca el token que llego en el header y lo revoca
+// Si el token ya no existe no pasa nada porque el logout queda idempotente
+func RevokeCurrentToken(ctx context.Context, plain string) error {
+	token, err := model.Query[models.APIToken]().
+		WhereEq("token_hash", tokens.Hash(plain)).
+		First(ctx)
+	if err != nil {
+		if db.IsNotFound(err) {
+			return nil
+		}
+
+		return err
+	}
+
+	return RevokeToken(ctx, &token)
+}
