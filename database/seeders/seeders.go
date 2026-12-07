@@ -6,4 +6,5 @@ import (
 
 var All = []laravel.Seeder{
 	{Name: "users", Run: users},
+	{Name: "municipalities", Run: municipalities},
 }
