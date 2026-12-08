@@ -27,6 +27,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	catalogRoutes(route)
 	thirdPartyRoutes(route)
 	petRoutes(route)
+	veterinarianRoutes(route)
 
 	route.Get("/version", version)
 }

@@ -39,4 +39,10 @@ const (
 	PesoDecimal            = "El peso solo puede tener dos decimales"
 	PesoMinimo             = "El peso debe ser mayor o igual a 0.1 kg"
 	PesoMaximo             = "El peso no puede superar los 200 kg"
+
+	UsuarioNoVeterinario   = "El usuario no existe o no tiene rol de veterinario"
+	VeterinarioDuplicado   = "El usuario ya tiene un perfil de veterinario"
+	TarjetaDuplicada       = "La tarjeta profesional ya está registrada"
+	VeterinarioNoVinculado = "Tu usuario no tiene un perfil de veterinario"
+	SoloEspecialidad       = "Solo puedes cambiar tu especialidad"
 )
