@@ -46,6 +46,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
 		).Label("rol"),
+		rule.Field(&f.Active).Invalid(mensajes.BooleanoInvalido).Label("activo"),
 	)
 }
 
@@ -76,6 +77,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
 		).Label("rol"),
+		rule.Field(&f.Active).Invalid(mensajes.BooleanoInvalido).Label("activo"),
 	)
 }
 

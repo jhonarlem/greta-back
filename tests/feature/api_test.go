@@ -15,7 +15,7 @@ func TestTheAPIVersionEndpointReportsTheApplicationStatus(t *testing.T) {
 		AssertJSON(map[string]string{
 			"status":      "success",
 			"app_name":    "Greta Veterinaria API",
-			"version":     "1.0.0",
+			"version":     "0.1.0",
 			"environment": "testing",
 		}).
 		AssertJSONPathWhere("timestamp", func(value string) bool {
