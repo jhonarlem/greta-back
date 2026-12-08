@@ -26,6 +26,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	userRoutes(route)
 	catalogRoutes(route)
 	thirdPartyRoutes(route)
+	petRoutes(route)
 
 	route.Get("/version", version)
 }
