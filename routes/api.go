@@ -29,6 +29,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	petRoutes(route)
 	veterinarianRoutes(route)
 	appointmentRoutes(route)
+	productRoutes(route)
 
 	route.Get("/version", version)
 }
