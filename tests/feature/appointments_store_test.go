@@ -139,8 +139,29 @@ func TestAppointmentsAllowAdjacentSlots(t *testing.T) {
 		AssertCreated()
 }
 
-// Otro veterinario puede tener cita a la misma hora
+// Otro veterinario puede tener cita a la misma hora con otra mascota
 func TestAppointmentsAllowAnotherVetAtTheSameTime(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+	otherPet := client.Create(factories.Pet)
+	first := client.Create(factories.Veterinarian)
+	second := client.Create(factories.Veterinarian)
+
+	createAppointment(t, client, pet, first, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/appointments", appointmentPayload(
+			otherPet.ID.String(),
+			second.ID.String(),
+			"2026-12-15T10:15:00-05:00",
+			"2026-12-15T10:45:00-05:00",
+		)).
+		AssertCreated()
+}
+
+// Una mascota no puede quedar agendada con dos veterinarios a la misma hora
+func TestAppointmentsRejectPetOverlaps(t *testing.T) {
 	client := tests.New(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
@@ -156,7 +177,8 @@ func TestAppointmentsAllowAnotherVetAtTheSameTime(t *testing.T) {
 			"2026-12-15T10:15:00-05:00",
 			"2026-12-15T10:45:00-05:00",
 		)).
-		AssertCreated()
+		AssertConflict().
+		AssertJSONPath("message", "La mascota ya tiene una cita en ese horario")
 }
 
 // La cita no puede terminar antes de empezar
@@ -229,6 +251,41 @@ func TestAppointmentsRejectInactiveVets(t *testing.T) {
 		)).
 		AssertUnprocessable().
 		AssertJSONPath("message", "El veterinario no existe o no está activo")
+}
+
+// El propietario no puede agendar en el pasado
+func TestOwnersCannotCreateAppointmentsInThePast(t *testing.T) {
+	client := tests.New(t)
+	_, token, party := ownerUser(t, client)
+	pet := client.Create(factories.Pet.For("owner", party))
+	veterinarian := client.Create(factories.Veterinarian)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/appointments", appointmentPayload(
+			pet.ID.String(),
+			veterinarian.ID.String(),
+			"2026-12-01T10:00:00-05:00",
+			"2026-12-01T10:30:00-05:00",
+		)).
+		AssertUnprocessable().
+		AssertJSONPath("message", "No puedes agendar una cita en el pasado")
+}
+
+// El admin si puede registrar una cita pasada
+func TestAdminsCanCreateAppointmentsInThePast(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+	veterinarian := client.Create(factories.Veterinarian)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/appointments", appointmentPayload(
+			pet.ID.String(),
+			veterinarian.ID.String(),
+			"2026-12-01T10:00:00-05:00",
+			"2026-12-01T10:30:00-05:00",
+		)).
+		AssertCreated()
 }
 
 // Sin token no se puede agendar

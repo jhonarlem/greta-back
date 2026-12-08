@@ -76,6 +76,38 @@ func TestAppointmentsCanBeFilteredByStatus(t *testing.T) {
 		AssertJSONPath("message", "El estado de la cita no es válido")
 }
 
+// El listado se puede filtrar por rango de fechas
+func TestAppointmentsCanBeFilteredByDateRange(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+	veterinarian := client.Create(factories.Veterinarian)
+
+	createAppointment(t, client, pet, veterinarian, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
+	createAppointment(t, client, pet, veterinarian, "2026-12-20T10:00:00-05:00", "2026-12-20T10:30:00-05:00", models.AppointmentProgramada)
+
+	client.WithToken(token).
+		GetJSON("/api/v1/appointments?from=2026-12-16&to=2026-12-21").
+		AssertOK().
+		AssertJSONCount("data", 1).
+		AssertJSONPath("data.0.start_at", "2026-12-20T10:00:00-05:00")
+
+	client.WithToken(token).
+		GetJSON("/api/v1/appointments?from=2026-12-15&to=2026-12-15").
+		AssertOK().
+		AssertJSONCount("data", 1)
+
+	client.WithToken(token).
+		GetJSON("/api/v1/appointments?from=2026-12-21&to=2026-12-15").
+		AssertUnprocessable().
+		AssertJSONPath("message", "La fecha inicial no puede ser mayor que la fecha final")
+
+	client.WithToken(token).
+		GetJSON("/api/v1/appointments?from=mal").
+		AssertUnprocessable().
+		AssertJSONPath("message", "La fecha inicial no es válida")
+}
+
 // Sin token no se puede listar
 func TestAppointmentsRequireAuthentication(t *testing.T) {
 	client := tests.New(t)

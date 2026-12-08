@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -25,6 +26,8 @@ type IndexRequest struct {
 	Status         string `json:"status"`
 	VeterinarianID string `json:"veterinarian_id"`
 	PetID          string `json:"pet_id"`
+	From           string `json:"from"`
+	To             string `json:"to"`
 }
 
 type StoreRequest struct {
@@ -64,14 +67,24 @@ func (f *StoreRequest) Rules() validation.Rules {
 }
 
 type UpdateRequest struct {
-	StartAt validation.Sometimes[time.Time]                `json:"start_at"`
-	EndAt   validation.Sometimes[time.Time]                `json:"end_at"`
-	Reason  validation.Sometimes[string]                   `json:"reason" transform:"uppercase"`
-	Status  validation.Sometimes[models.AppointmentStatus] `json:"status"`
+	PetID          validation.Sometimes[uuid.UUID]                `json:"pet_id"`
+	VeterinarianID validation.Sometimes[uuid.UUID]                `json:"veterinarian_id"`
+	StartAt        validation.Sometimes[time.Time]                `json:"start_at"`
+	EndAt          validation.Sometimes[time.Time]                `json:"end_at"`
+	Reason         validation.Sometimes[string]                   `json:"reason" transform:"uppercase"`
+	Status         validation.Sometimes[models.AppointmentStatus] `json:"status"`
 }
 
 func (f *UpdateRequest) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.PetID,
+			model.Exists[models.Pet]().Message(mensajes.MascotaNoExiste),
+		).Invalid(mensajes.MascotaInvalida).Label("mascota"),
+		rule.Field(&f.VeterinarianID,
+			model.Exists[models.Veterinarian]().
+				Where("is_active", true).
+				Message(mensajes.VeterinarioNoActivo),
+		).Invalid(mensajes.VeterinarioInvalido).Label("veterinario"),
 		rule.Field(&f.StartAt, rule.DateTime.Message(mensajes.FechaInicioInvalida)).Label("fecha de inicio"),
 		rule.Field(&f.EndAt, rule.DateTime.Message(mensajes.FechaFinInvalida)).Label("fecha de fin"),
 		rule.Field(&f.Reason,
@@ -207,6 +220,33 @@ func Index(r *web.Request) *web.Response {
 		query = query.WhereEq("pet_id", petID)
 	}
 
+	location := services.From(r).Location
+
+	var fromDate, toDate *date.Date
+	if filters.From != "" {
+		parsed, err := date.Parse(filters.From)
+		if err != nil {
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.FechaDesdeInvalida)
+		}
+		fromDate = &parsed
+	}
+	if filters.To != "" {
+		parsed, err := date.Parse(filters.To)
+		if err != nil {
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.FechaHastaInvalida)
+		}
+		toDate = &parsed
+	}
+	if fromDate != nil && toDate != nil && fromDate.After(*toDate) {
+		return web.Abortf(http.StatusUnprocessableEntity, mensajes.RangoInvertido)
+	}
+	if fromDate != nil {
+		query = query.Where("start_at", ">=", fromDate.In(location).UTC())
+	}
+	if toDate != nil {
+		query = query.Where("start_at", "<", toDate.AddDays(1).In(location).UTC())
+	}
+
 	page, err := query.
 		OrderBy("start_at").
 		OrderBy("id").
@@ -273,6 +313,9 @@ func Store(r *web.Request) *web.Response {
 	if fail := validateRange(form.StartAt, form.EndAt); fail != nil {
 		return fail
 	}
+	if !user.IsAdmin() && form.StartAt.Before(date.Now(r)) {
+		return web.Abortf(http.StatusUnprocessableEntity, mensajes.CitaEnElPasado)
+	}
 
 	if err := auth.Authorize(r, policies.CreateAppointment()); err != nil {
 		return web.Fail(err)
@@ -304,10 +347,28 @@ func Store(r *web.Request) *web.Response {
 			return actions.ErrAppointmentOverlap
 		}
 
+		if _, err := model.Query[models.Pet]().
+			WhereEq("id", pet.ID).
+			LockForUpdate().
+			First(ctx); err != nil {
+			return err
+		}
+
+		petOverlap, err := actions.PetAppointmentOverlaps(ctx, pet.ID, appointment.StartAt, appointment.EndAt, uuid.Nil())
+		if err != nil {
+			return err
+		}
+		if petOverlap {
+			return actions.ErrPetAppointmentOverlap
+		}
+
 		return model.Create(ctx, &appointment)
 	})
 	if errors.Is(err, actions.ErrAppointmentOverlap) {
 		return web.Abortf(http.StatusConflict, mensajes.CitaSolapada)
+	}
+	if errors.Is(err, actions.ErrPetAppointmentOverlap) {
+		return web.Abortf(http.StatusConflict, mensajes.MascotaCitaSolapada)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -342,7 +403,7 @@ func Update(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	if user.IsPropietario() {
-		if form.StartAt.Present || form.EndAt.Present || form.Reason.Present {
+		if form.StartAt.Present || form.EndAt.Present || form.Reason.Present || form.PetID.Present || form.VeterinarianID.Present {
 			return web.Abortf(http.StatusForbidden, mensajes.SoloCancelarCita)
 		}
 		if !form.Status.Present || form.Status.Value != models.AppointmentCancelada {
@@ -352,6 +413,14 @@ func Update(r *web.Request) *web.Response {
 
 	if isTerminal(appointment.Status) {
 		return web.Abortf(http.StatusConflict, mensajes.CitaCerrada)
+	}
+
+	reassign := form.PetID.Present || form.VeterinarianID.Present
+	if reassign && !user.IsAdmin() {
+		return web.Abortf(http.StatusForbidden, mensajes.SoloAdminReasignaCita)
+	}
+	if reassign && appointment.Status != models.AppointmentProgramada {
+		return web.Abortf(http.StatusConflict, mensajes.SoloReasignarProgramadas)
 	}
 
 	finalStatus := appointment.Status
@@ -375,16 +444,58 @@ func Update(r *web.Request) *web.Response {
 	if timeChanged && appointment.Status != models.AppointmentProgramada {
 		return web.Abortf(http.StatusConflict, mensajes.SoloReprogramarProgramadas)
 	}
+	if form.StartAt.Present && !user.IsAdmin() && startAt.Before(date.Now(r)) {
+		return web.Abortf(http.StatusUnprocessableEntity, mensajes.CitaEnElPasado)
+	}
 
 	if fail := validateRange(startAt, endAt); fail != nil {
 		return fail
 	}
 
-	checkOverlap := timeChanged && (finalStatus == models.AppointmentProgramada || finalStatus == models.AppointmentEnAtencion)
+	finalPetID := appointment.PetID
+	if form.PetID.Present {
+		finalPetID = form.PetID.Value
+	}
+	finalVeterinarianID := appointment.VeterinarianID
+	if form.VeterinarianID.Present {
+		finalVeterinarianID = form.VeterinarianID.Value
+	}
+
+	if form.PetID.Present && finalPetID != appointment.PetID {
+		pet, err := model.Find[models.Pet](r, finalPetID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if pet.Status != models.PetStatusActiva {
+			return web.Abortf(http.StatusConflict, mensajes.MascotaNoActiva)
+		}
+	}
+
+	if form.VeterinarianID.Present && finalVeterinarianID != appointment.VeterinarianID {
+		veterinarian, err := model.Query[models.Veterinarian]().
+			With("user").
+			WhereEq("id", finalVeterinarianID).
+			First(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.Active) {
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
+		}
+	}
+
+	checkOverlap := (timeChanged || reassign) &&
+		(finalStatus == models.AppointmentProgramada || finalStatus == models.AppointmentEnAtencion)
 
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if _, err := model.Query[models.Veterinarian]().
-			WhereEq("id", appointment.VeterinarianID).
+			WhereEq("id", finalVeterinarianID).
+			LockForUpdate().
+			First(ctx); err != nil {
+			return err
+		}
+		if _, err := model.Query[models.Pet]().
+			WhereEq("id", finalPetID).
 			LockForUpdate().
 			First(ctx); err != nil {
 			return err
@@ -393,7 +504,7 @@ func Update(r *web.Request) *web.Response {
 		if checkOverlap {
 			overlap, err := actions.AppointmentOverlaps(
 				ctx,
-				appointment.VeterinarianID,
+				finalVeterinarianID,
 				startAt.UTC(),
 				endAt.UTC(),
 				appointment.ID,
@@ -404,17 +515,36 @@ func Update(r *web.Request) *web.Response {
 			if overlap {
 				return actions.ErrAppointmentOverlap
 			}
+
+			petOverlap, err := actions.PetAppointmentOverlaps(
+				ctx,
+				finalPetID,
+				startAt.UTC(),
+				endAt.UTC(),
+				appointment.ID,
+			)
+			if err != nil {
+				return err
+			}
+			if petOverlap {
+				return actions.ErrPetAppointmentOverlap
+			}
 		}
 
 		return model.Update(ctx, &appointment, db.Values{
-			"start_at": form.StartAt,
-			"end_at":   form.EndAt,
-			"reason":   form.Reason,
-			"status":   form.Status,
+			"pet_id":          form.PetID,
+			"veterinarian_id": form.VeterinarianID,
+			"start_at":        form.StartAt,
+			"end_at":          form.EndAt,
+			"reason":          form.Reason,
+			"status":          form.Status,
 		})
 	})
 	if errors.Is(err, actions.ErrAppointmentOverlap) {
 		return web.Abortf(http.StatusConflict, mensajes.CitaSolapada)
+	}
+	if errors.Is(err, actions.ErrPetAppointmentOverlap) {
+		return web.Abortf(http.StatusConflict, mensajes.MascotaCitaSolapada)
 	}
 	if err != nil {
 		return web.Fail(err)
