@@ -30,6 +30,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	veterinarianRoutes(route)
 	appointmentRoutes(route)
 	productRoutes(route)
+	consultationRoutes(route)
 
 	route.Get("/version", version)
 }

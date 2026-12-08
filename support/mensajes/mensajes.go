@@ -89,4 +89,18 @@ const (
 	StockNumero               = "El stock debe ser un número"
 	StockDecimales            = "El stock solo puede tener dos decimales"
 	StockNegativo             = "El stock no puede ser negativo"
+
+	CitaNoExiste            = "La cita no existe"
+	CitaMascotaInvalida     = "La cita no corresponde a la mascota"
+	CitaVeterinarioInvalido = "La cita pertenece a otro veterinario"
+	CitaCerradaConsulta     = "No se puede registrar una consulta para una cita cerrada"
+	ProductoInactivo        = "El producto no existe o no está activo"
+	ProductoInvalido        = "El producto no es válido"
+	CantidadInvalida        = "La cantidad debe ser mayor que cero"
+	CantidadDecimales       = "La cantidad solo puede tener dos decimales"
+	CantidadNumero          = "La cantidad debe ser un número"
+	PesoPositivo            = "El peso debe ser mayor que cero"
+	TemperaturaPositiva     = "La temperatura debe ser mayor que cero"
+	FrecuenciaPositiva      = "La frecuencia debe ser mayor que cero"
+	StockInsuficiente       = "No hay stock suficiente para el producto"
 )
