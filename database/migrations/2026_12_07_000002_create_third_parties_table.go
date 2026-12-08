@@ -16,6 +16,7 @@ func createThirdPartiesTable(ctx context.Context) error {
 		table.Boolean("is_owner").Default(false)
 		table.Boolean("is_supplier").Default(false)
 		table.Boolean("is_employee").Default(false)
+		table.Boolean("is_active").Default(true)
 		table.Enum("document_type", "CC", "CE", "TI", "PPT", "NIT")
 		table.String("document_number").Unique()
 		table.Integer("dv").Nullable()

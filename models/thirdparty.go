@@ -24,9 +24,10 @@ type ThirdParty struct {
 	IsOwner                bool         `json:"is_owner" db:",default"`
 	IsSupplier             bool         `json:"is_supplier" db:",default"`
 	IsEmployee             bool         `json:"is_employee" db:",default"`
+	IsActive               bool         `json:"is_active" db:",default"`
 	DocumentType           DocumentType `json:"document_type"`
 	DocumentNumber         string       `json:"document_number"`
-	DV                     *int         `json:"dv"`
+	DV                     *int         `json:"dv" db:"dv"`
 	Company                *string      `json:"company"`
 	Name                   string       `json:"name"`
 	Email                  *string      `json:"email"`

@@ -74,6 +74,25 @@ func TestAdminsCanCreateInactiveUsers(t *testing.T) {
 		AssertJSONPath("data.active", false)
 }
 
+// Un booleano mal formado tambien debe responder en español
+func TestUsersStoreRejectsInvalidActiveBoolean(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	password := testPassword()
+
+	client.WithToken(token).
+		PostJSON("/api/v1/users", map[string]any{
+			"name":                  "usuario booleano",
+			"email":                 "booleano@greta.com",
+			"password":              password,
+			"password_confirmation": password,
+			"role":                  "propietario",
+			"active":                "si",
+		}).
+		AssertUnprocessable().
+		AssertJSONPath("errors.active.0", "El campo activo debe ser verdadero o falso")
+}
+
 // El correo no se puede repetir
 func TestUsersStoreRejectsDuplicatedEmails(t *testing.T) {
 	client := tests.New(t)

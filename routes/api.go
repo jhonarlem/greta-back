@@ -11,7 +11,7 @@ import (
 	"app/services"
 )
 
-const apiVersion = "1.0.0"
+const apiVersion = "0.1.0"
 
 type versionResponse struct {
 	Status      string `json:"status"`
@@ -25,6 +25,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	authRoutes(route)
 	userRoutes(route)
 	catalogRoutes(route)
+	thirdPartyRoutes(route)
 
 	route.Get("/version", version)
 }

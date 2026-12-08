@@ -41,13 +41,16 @@ func renderError(r *web.Request, err error) *web.Response {
 	}
 
 	status := web.StatusOf(err)
-	if status < 400 || status >= 500 {
+	if status < 400 {
 		return nil
 	}
 
 	var appErr *web.Error
 	if errors.As(err, &appErr) && appErr.Message != "" {
 		return web.JSON(map[string]string{"message": appErr.Message}).WithStatus(status)
+	}
+	if status >= 500 {
+		return web.JSON(map[string]string{"message": "Error interno del servidor"}).WithStatus(status)
 	}
 
 	return web.JSON(map[string]string{"message": httpMessage(status)}).WithStatus(status)
