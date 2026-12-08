@@ -25,11 +25,23 @@ func veterinarians(ctx context.Context) error {
 	}
 
 	specialty := "MEDICINA GENERAL"
+	card := "COMVEZCOL-12345"
+
+	// Si la tarjeta de ejemplo ya esta tomada por otro perfil usamos una propia del usuario
+	taken, err := model.Query[models.Veterinarian]().
+		WhereEq("professional_card", card).
+		Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if taken {
+		card = "COMVEZCOL-SEED-" + user.ID.String()
+	}
 
 	_, _, err = model.FirstOrCreate[models.Veterinarian](ctx, db.Values{
 		"user_id": user.ID,
 	}, db.Values{
-		"professional_card": "COMVEZCOL-12345",
+		"professional_card": card,
 		"specialty":         specialty,
 		"is_active":         true,
 	})
