@@ -9,9 +9,10 @@ import (
 )
 
 type Services struct {
-	TokenTTL time.Duration
-	Location *time.Location
-	PageSize int
+	TokenTTL          time.Duration
+	Location          *time.Location
+	PageSize          int
+	DoseThresholdDays int
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -30,10 +31,16 @@ func New(env *config.Env, app *laravel.App) Services {
 		pageSize = 20
 	}
 
+	threshold := env.Int("DOSIS_UMBRAL_DIAS", 30)
+	if threshold <= 0 {
+		threshold = 30
+	}
+
 	return Services{
-		TokenTTL: time.Duration(hours) * time.Hour,
-		Location: location,
-		PageSize: pageSize,
+		TokenTTL:          time.Duration(hours) * time.Hour,
+		Location:          location,
+		PageSize:          pageSize,
+		DoseThresholdDays: threshold,
 	}
 }
 

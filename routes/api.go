@@ -31,6 +31,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	appointmentRoutes(route)
 	productRoutes(route)
 	consultationRoutes(route)
+	preventiveTreatmentRoutes(route)
 
 	route.Get("/version", version)
 }

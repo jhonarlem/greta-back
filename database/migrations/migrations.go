@@ -13,6 +13,7 @@ var All = []db.Migration{
 	{Name: "2026_12_08_000004_create_products_table", Run: createProductsTable},
 	{Name: "2026_12_08_000005_create_consultations_table", Run: createConsultationsTable},
 	{Name: "2026_12_08_000006_create_consultation_products_table", Run: createConsultationProductsTable},
+	{Name: "2026_12_08_000007_create_preventive_treatments_table", Run: createPreventiveTreatmentsTable},
 	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
 }
