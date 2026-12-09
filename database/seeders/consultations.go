@@ -251,6 +251,26 @@ func consultations(ctx context.Context) error {
 		},
 	}
 
+	if err := createSeedConsultations(ctx, seed, veterinarian.ID, bySKU); err != nil {
+		return err
+	}
+
+	if err := model.Update(ctx, &luna, db.Values{"current_weight_kg": numeric.MustParse("12.50")}); err != nil {
+		return err
+	}
+	if err := model.Update(ctx, &michi, db.Values{"current_weight_kg": numeric.MustParse("4.20")}); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func createSeedConsultations(
+	ctx context.Context,
+	seed []seedConsultation,
+	veterinarianID uuid.UUID,
+	bySKU map[string]models.Product,
+) error {
 	for _, item := range seed {
 		weight := numeric.MustParse(item.WeightKg)
 		temperature := numeric.MustParse(item.TemperatureC)
@@ -262,7 +282,7 @@ func consultations(ctx context.Context) error {
 			"pet_id":       item.PetID,
 			"consulted_at": item.ConsultedAt,
 		}, db.Values{
-			"veterinarian_id":  veterinarian.ID,
+			"veterinarian_id":  veterinarianID,
 			"consulted_at":     item.ConsultedAt,
 			"weight_kg":        weight,
 			"temperature_c":    temperature,
@@ -314,13 +334,6 @@ func consultations(ctx context.Context) error {
 				bySKU[line.SKU] = product
 			}
 		}
-	}
-
-	if err := model.Update(ctx, &luna, db.Values{"current_weight_kg": numeric.MustParse("12.50")}); err != nil {
-		return err
-	}
-	if err := model.Update(ctx, &michi, db.Values{"current_weight_kg": numeric.MustParse("4.20")}); err != nil {
-		return err
 	}
 
 	return nil

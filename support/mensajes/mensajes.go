@@ -116,4 +116,5 @@ const (
 	ProximaDosisMayor         = "La fecha de la próxima dosis debe ser mayor que la fecha de aplicación"
 	SoloTratamientoPropio     = "Solo puedes registrar tratamientos con tu propio perfil"
 	DiasInvalidos             = "Los días deben ser un número entero entre 1 y 365"
+	TipoHistoriaInvalido      = "El tipo debe ser consulta o preventivo"
 )
