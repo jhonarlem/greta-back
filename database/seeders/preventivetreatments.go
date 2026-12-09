@@ -180,6 +180,15 @@ func preventiveTreatments(ctx context.Context) error {
 		},
 	}
 
+	return createSeedPreventiveTreatments(ctx, seed, pets, veterinarian)
+}
+
+func createSeedPreventiveTreatments(
+	ctx context.Context,
+	seed []seedPreventiveTreatment,
+	pets map[string]models.Pet,
+	veterinarian models.Veterinarian,
+) error {
 	for _, item := range seed {
 		pet := pets[item.PetName]
 
@@ -210,7 +219,7 @@ func preventiveTreatments(ctx context.Context) error {
 			notesPtr = &notes
 		}
 
-		_, _, err = model.FirstOrCreate[models.PreventiveTreatment](ctx, db.Values{
+		_, _, err := model.FirstOrCreate[models.PreventiveTreatment](ctx, db.Values{
 			"pet_id":           pet.ID,
 			"biological_name":  item.BiologicalName,
 			"application_date": item.ApplicationDate,
