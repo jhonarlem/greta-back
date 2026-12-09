@@ -12,4 +12,5 @@ var All = []laravel.Seeder{
 	{Name: "veterinarians", Run: veterinarians},
 	{Name: "appointments", Run: appointments},
 	{Name: "products", Run: products},
+	{Name: "consultations", Run: consultations},
 }
