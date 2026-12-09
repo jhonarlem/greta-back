@@ -105,4 +105,15 @@ const (
 	TemperaturaPositiva     = "La temperatura debe ser mayor que cero"
 	FrecuenciaPositiva      = "La frecuencia debe ser mayor que cero"
 	StockInsuficiente       = "No hay stock suficiente para el producto"
+
+	TipoTratamientoInvalido   = "El tipo debe ser vacuna, desparasitación u otro"
+	ConsultaNoExiste          = "La consulta no existe"
+	ConsultaInvalida          = "La consulta no es válida"
+	ConsultaMascotaInvalida   = "La consulta no corresponde a la mascota"
+	FechaAplicacionInvalida   = "La fecha de aplicación no es válida"
+	FechaAplicacionFutura     = "La fecha de aplicación no puede ser futura"
+	FechaProximaDosisInvalida = "La fecha de la próxima dosis no es válida"
+	ProximaDosisMayor         = "La fecha de la próxima dosis debe ser mayor que la fecha de aplicación"
+	SoloTratamientoPropio     = "Solo puedes registrar tratamientos con tu propio perfil"
+	DiasInvalidos             = "Los días deben ser un número entero entre 1 y 365"
 )
