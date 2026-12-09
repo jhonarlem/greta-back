@@ -94,6 +94,8 @@ const (
 	CitaMascotaInvalida     = "La cita no corresponde a la mascota"
 	CitaVeterinarioInvalido = "La cita pertenece a otro veterinario"
 	CitaCerradaConsulta     = "No se puede registrar una consulta para una cita cerrada"
+	VeterinarioRequerido    = "El veterinario es obligatorio"
+	SoloConsultaPropia      = "Solo puedes registrar consultas con tu propio perfil"
 	ProductoInactivo        = "El producto no existe o no está activo"
 	ProductoInvalido        = "El producto no es válido"
 	CantidadInvalida        = "La cantidad debe ser mayor que cero"

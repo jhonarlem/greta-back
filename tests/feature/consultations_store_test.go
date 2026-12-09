@@ -256,20 +256,72 @@ func TestConsultationsRejectInsufficientStock(t *testing.T) {
 	})
 }
 
-// El admin y el propietario no crean consultas
-func TestOnlyVetsCanCreateConsultations(t *testing.T) {
+// El admin tambien puede registrar consultas y elegir al veterinario
+func TestAdminsCanCreateConsultations(t *testing.T) {
 	client := tests.New(t)
-	adminTok := adminToken(t, client)
-	owner := client.Create(factories.User)
-	ownerTok := tokenForUser(t, client, &owner)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+	veterinarian := client.Create(factories.Veterinarian)
+
+	payload := consultationPayload(pet.ID.String())
+	payload["veterinarian_id"] = veterinarian.ID.String()
+
+	client.WithToken(token).
+		PostJSON("/api/v1/consultations", payload).
+		AssertCreated().
+		AssertJSONPath("data.veterinarian_id", veterinarian.ID.String())
+}
+
+// Si el admin tiene perfil veterinario puede usarlo sin mandar veterinarian_id
+func TestAdminsCanUseTheirOwnVetProfile(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	token := tokenForUser(t, client, &admin)
+	profile := client.Create(factories.Veterinarian.For("user", admin))
 	pet := client.Create(factories.Pet)
 
-	client.WithToken(adminTok).
+	client.WithToken(token).
 		PostJSON("/api/v1/consultations", consultationPayload(pet.ID.String())).
-		AssertForbidden().
-		AssertJSONPath("message", "No autorizado")
+		AssertCreated().
+		AssertJSONPath("data.veterinarian_id", profile.ID.String())
+}
 
-	client.WithToken(ownerTok).
+// Un admin sin perfil veterinario debe mandar veterinarian_id
+func TestAdminsWithoutVetProfileNeedAVeterinarian(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/consultations", consultationPayload(pet.ID.String())).
+		AssertUnprocessable().
+		AssertJSONPath("message", "El veterinario es obligatorio")
+}
+
+// El veterinario no puede registrar con el perfil de otro
+func TestVetsCannotCreateConsultationsForOtherVets(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	other := client.Create(factories.Veterinarian)
+	pet := client.Create(factories.Pet)
+
+	payload := consultationPayload(pet.ID.String())
+	payload["veterinarian_id"] = other.ID.String()
+
+	client.WithToken(token).
+		PostJSON("/api/v1/consultations", payload).
+		AssertForbidden().
+		AssertJSONPath("message", "Solo puedes registrar consultas con tu propio perfil")
+}
+
+// El propietario no crea consultas
+func TestOwnersCannotCreateConsultations(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	token := tokenForUser(t, client, &owner)
+	pet := client.Create(factories.Pet)
+
+	client.WithToken(token).
 		PostJSON("/api/v1/consultations", consultationPayload(pet.ID.String())).
 		AssertForbidden().
 		AssertJSONPath("message", "No autorizado")

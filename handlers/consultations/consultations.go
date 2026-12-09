@@ -72,6 +72,7 @@ func (f *ConsultationProductRequest) Rules() validation.Rules {
 type StoreRequest struct {
 	AppointmentID   *uuid.UUID                   `json:"appointment_id"`
 	PetID           uuid.UUID                    `json:"pet_id"`
+	VeterinarianID  *uuid.UUID                   `json:"veterinarian_id"`
 	ConsultedAt     *time.Time                   `json:"consulted_at"`
 	WeightKg        *numeric.Decimal             `json:"weight_kg"`
 	TemperatureC    *numeric.Decimal             `json:"temperature_c"`
@@ -94,6 +95,11 @@ func (f *StoreRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			model.Exists[models.Pet]().Message(mensajes.MascotaNoExiste),
 		).Invalid(mensajes.MascotaInvalida).Label("mascota"),
+		rule.Field(&f.VeterinarianID,
+			model.Exists[models.Veterinarian]().
+				Where("is_active", true).
+				Message(mensajes.VeterinarioNoActivo),
+		).Invalid(mensajes.VeterinarioInvalido).Label("veterinario"),
 		rule.Field(&f.ConsultedAt, rule.DateTime.Message(mensajes.FechaInicioInvalida)).Label("fecha de consulta"),
 		rule.Field(&f.WeightKg,
 			rule.DecimalBetween(0, 2).Message(mensajes.StockDecimales),
@@ -332,12 +338,9 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	veterinarian, err := actions.VeterinarianForUser(r, user)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if veterinarian == nil {
-		return web.Abortf(http.StatusForbidden, mensajes.VeterinarioNoVinculado)
+	veterinarian, fail := resolveConsultationVeterinarian(r, user, form.VeterinarianID)
+	if fail != nil {
+		return fail
 	}
 
 	pet, err := model.Find[models.Pet](r, form.PetID)
@@ -522,6 +525,52 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(map[string]any{"data": toResponse(r, loaded)}).WithStatus(http.StatusCreated)
+}
+
+// resolveConsultationVeterinarian decide con que perfil queda la consulta
+// El veterinario usa su propio perfil y el admin puede elegir uno o usar el suyo
+func resolveConsultationVeterinarian(ctx context.Context, user *models.User, sent *uuid.UUID) (*models.Veterinarian, *web.Response) {
+	own, err := actions.VeterinarianForUser(ctx, user)
+	if err != nil {
+		return nil, web.Fail(err)
+	}
+	if own != nil && !own.IsActive {
+		return nil, web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
+	}
+
+	if user.IsVeterinario() {
+		if own == nil {
+			return nil, web.Abortf(http.StatusForbidden, mensajes.VeterinarioNoVinculado)
+		}
+		if sent != nil && *sent != own.ID {
+			return nil, web.Abortf(http.StatusForbidden, mensajes.SoloConsultaPropia)
+		}
+		return own, nil
+	}
+
+	if !user.IsAdmin() {
+		return nil, web.Abort(http.StatusForbidden)
+	}
+
+	if sent != nil {
+		veterinarian, err := model.Query[models.Veterinarian]().
+			With("user").
+			WhereEq("id", *sent).
+			First(ctx)
+		if err != nil {
+			return nil, web.Fail(err)
+		}
+		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.Active) {
+			return nil, web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
+		}
+		return &veterinarian, nil
+	}
+
+	if own != nil {
+		return own, nil
+	}
+
+	return nil, web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioRequerido)
 }
 
 type consultationLine struct {

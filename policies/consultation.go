@@ -9,11 +9,11 @@ import (
 	"app/models"
 )
 
-// CreateConsultation solo lo hace el veterinario
-// El admin puede leer pero no atender
+// CreateConsultation lo puede hacer el veterinario o el admin
+// El admin puede ser veterinario y atender en su propio negocio
 func CreateConsultation() auth.Ability[models.User] {
 	return func(_ context.Context, user *models.User) error {
-		return auth.Allow(user.IsVeterinario())
+		return auth.Allow(user.IsAdmin() || user.IsVeterinario())
 	}
 }
 
