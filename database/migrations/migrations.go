@@ -14,6 +14,10 @@ var All = []db.Migration{
 	{Name: "2026_12_08_000005_create_consultations_table", Run: createConsultationsTable},
 	{Name: "2026_12_08_000006_create_consultation_products_table", Run: createConsultationProductsTable},
 	{Name: "2026_12_08_000007_create_preventive_treatments_table", Run: createPreventiveTreatmentsTable},
+	{Name: "2026_12_09_000001_create_sale_counters_table", Run: createSaleCountersTable},
+	{Name: "2026_12_09_000002_create_sales_table", Run: createSalesTable},
+	{Name: "2026_12_09_000003_create_sale_items_table", Run: createSaleItemsTable},
+	{Name: "2026_12_09_000004_create_sale_payments_table", Run: createSalePaymentsTable},
 	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
 }

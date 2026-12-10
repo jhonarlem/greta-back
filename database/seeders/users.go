@@ -21,10 +21,10 @@ type seedUser struct {
 
 func users(ctx context.Context) error {
 	seed := []seedUser{
-		{Name: "Administrador", Email: "admin@greta.com", Role: models.RoleAdmin, Active: true},
-		{Name: "Veterinario", Email: "veterinario@greta.com", Role: models.RoleVeterinario, Active: true},
-		{Name: "Propietario", Email: "propietario@greta.com", Role: models.RolePropietario, Active: true},
-		{Name: "Propietario Inactivo", Email: "propietario.inactivo@greta.com", Role: models.RolePropietario, Active: false},
+		{Name: "ADMINISTRADOR", Email: "admin@greta.com", Role: models.RoleAdmin, Active: true},
+		{Name: "VETERINARIO", Email: "veterinario@greta.com", Role: models.RoleVeterinario, Active: true},
+		{Name: "PROPIETARIO", Email: "propietario@greta.com", Role: models.RolePropietario, Active: true},
+		{Name: "PROPIETARIO INACTIVO", Email: "propietario.inactivo@greta.com", Role: models.RolePropietario, Active: false},
 	}
 
 	for _, user := range seed {
@@ -33,7 +33,7 @@ func users(ctx context.Context) error {
 			return err
 		}
 
-		_, _, err = model.FirstOrCreate[models.User](ctx, db.Values{"email": user.Email}, db.Values{
+		modelUser, created, err := model.FirstOrCreate[models.User](ctx, db.Values{"email": user.Email}, db.Values{
 			"name":     user.Name,
 			"password": password,
 			"role":     user.Role,
@@ -41,6 +41,13 @@ func users(ctx context.Context) error {
 		})
 		if err != nil {
 			return err
+		}
+
+		// FirstOrCreate no actualiza filas existentes, entonces corregimos el nombre
+		if !created && modelUser.Name != user.Name {
+			if err := model.Update(ctx, &modelUser, db.Values{"name": user.Name}); err != nil {
+				return err
+			}
 		}
 	}
 

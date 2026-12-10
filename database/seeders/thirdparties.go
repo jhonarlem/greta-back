@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"uuid"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -21,13 +22,14 @@ type seedThirdParty struct {
 	Name                   string
 	Email                  *string
 	Cellphone              string
+	MunicipalityID         uuid.UUID
 	Street                 string
 	OrganizationType       *string
 	Tribute                *string
 	FiscalResponsibilities *string
 }
 
-// thirdParties deja tres terceros de ejemplo: propietario proveedor y empleado
+// thirdParties deja cuatro terceros de ejemplo: propietario proveedor empleado y consumidor final
 // Se puede correr varias veces porque busca por numero de documento
 func thirdParties(ctx context.Context) error {
 	if err := laravel.CallSeeder(ctx, "municipalities"); err != nil {
@@ -36,6 +38,13 @@ func thirdParties(ctx context.Context) error {
 
 	municipality, err := model.Query[models.Municipality]().
 		WhereEq("code", "41001").
+		First(ctx)
+	if err != nil {
+		return err
+	}
+
+	consumidorMunicipality, err := model.Query[models.Municipality]().
+		WhereEq("api_id", 685).
 		First(ctx)
 	if err != nil {
 		return err
@@ -58,6 +67,10 @@ func thirdParties(ctx context.Context) error {
 	mariaTribute := "NO RESPONSABLE"
 	mariaFiscal := "NINGUNA"
 
+	consumidorEmail := "notiene@notiene.com"
+	consumidorOrganization := "PERSONA NATURAL"
+	consumidorTribute := "NO APLICA"
+
 	seed := []seedThirdParty{
 		{
 			IsOwner:                true,
@@ -66,6 +79,7 @@ func thirdParties(ctx context.Context) error {
 			Name:                   "JUAN PEREZ",
 			Email:                  &juanEmail,
 			Cellphone:              "3001234567",
+			MunicipalityID:         municipality.ID,
 			Street:                 "CALLE 10 # 5-20",
 			OrganizationType:       &juanOrganization,
 			Tribute:                &juanTribute,
@@ -80,6 +94,7 @@ func thirdParties(ctx context.Context) error {
 			Name:                   "DISTRIBUIDORA SUR",
 			Email:                  &nitEmail,
 			Cellphone:              "6011234567",
+			MunicipalityID:         municipality.ID,
 			Street:                 "CARRERA 45 # 12-30",
 			OrganizationType:       &nitOrganization,
 			Tribute:                &nitTribute,
@@ -92,10 +107,23 @@ func thirdParties(ctx context.Context) error {
 			Name:                   "MARIA GOMEZ",
 			Email:                  &mariaEmail,
 			Cellphone:              "3009876543",
+			MunicipalityID:         municipality.ID,
 			Street:                 "CARRERA 8 # 3-15",
 			OrganizationType:       &mariaOrganization,
 			Tribute:                &mariaTribute,
 			FiscalResponsibilities: &mariaFiscal,
+		},
+		{
+			IsOwner:          true,
+			DocumentType:     models.DocumentCC,
+			DocumentNumber:   "222222222222",
+			Name:             "CONSUMIDOR FINAL",
+			Email:            &consumidorEmail,
+			Cellphone:        "0000000000",
+			MunicipalityID:   consumidorMunicipality.ID,
+			Street:           "SIN DIRECCION",
+			OrganizationType: &consumidorOrganization,
+			Tribute:          &consumidorTribute,
 		},
 	}
 
@@ -113,7 +141,7 @@ func thirdParties(ctx context.Context) error {
 			"name":                    item.Name,
 			"email":                   item.Email,
 			"cellphone":               item.Cellphone,
-			"municipality_id":         municipality.ID,
+			"municipality_id":         item.MunicipalityID,
 			"street":                  item.Street,
 			"organization_type":       item.OrganizationType,
 			"tribute":                 item.Tribute,

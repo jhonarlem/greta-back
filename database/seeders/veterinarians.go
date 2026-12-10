@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
@@ -35,7 +36,7 @@ func veterinarians(ctx context.Context) error {
 		return err
 	}
 	if taken {
-		card = "COMVEZCOL-SEED-" + user.ID.String()
+		card = "COMVEZCOL-SEED-" + strings.ToUpper(user.ID.String())
 	}
 
 	_, _, err = model.FirstOrCreate[models.Veterinarian](ctx, db.Values{
