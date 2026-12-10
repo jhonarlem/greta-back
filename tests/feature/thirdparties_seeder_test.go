@@ -4,17 +4,26 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
+	"app/models"
 	"app/tests"
 )
 
-// El seeder deja propietario proveedor y empleado sin duplicar
+// El seeder deja propietario proveedor empleado y consumidor final sin duplicar
 func TestThirdPartiesSeederCreatesTheBaseRecords(t *testing.T) {
 	client := tests.New(t)
 
 	client.Seed("third_parties").Seed("third_parties")
 
-	client.AssertDatabaseCount("third_parties", 3)
+	consumidorMunicipality, err := model.Query[models.Municipality]().
+		WhereEq("api_id", 685).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("no se encontró el municipio del consumidor final: %v", err)
+	}
+
+	client.AssertDatabaseCount("third_parties", 4)
 	client.AssertDatabaseHas("third_parties", db.Values{
 		"document_number": "1020304050",
 		"name":            "JUAN PEREZ",
@@ -32,5 +41,17 @@ func TestThirdPartiesSeederCreatesTheBaseRecords(t *testing.T) {
 		"document_number": "1020304051",
 		"name":            "MARIA GOMEZ",
 		"is_employee":     true,
+	})
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"document_number":   "222222222222",
+		"document_type":     "CC",
+		"name":              "CONSUMIDOR FINAL",
+		"email":             "notiene@notiene.com",
+		"cellphone":         "0000000000",
+		"municipality_id":   consumidorMunicipality.ID,
+		"organization_type": "PERSONA NATURAL",
+		"tribute":           "NO APLICA",
+		"is_owner":          true,
+		"is_active":         true,
 	})
 }

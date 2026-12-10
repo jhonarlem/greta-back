@@ -33,6 +33,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	consultationRoutes(route)
 	preventiveTreatmentRoutes(route)
 	medicalHistoryRoutes(route)
+	saleRoutes(route)
 
 	route.Get("/version", version)
 }
