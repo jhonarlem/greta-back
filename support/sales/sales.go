@@ -3,6 +3,8 @@ package sales
 import (
 	"fmt"
 	"math"
+	"strings"
+	"uuid"
 
 	"go.laravel.com/numeric"
 
@@ -70,4 +72,19 @@ func DiscountRate(gross, discount int64) numeric.Decimal {
 // Consecutive arma el numero de la venta con cuatro digitos
 func Consecutive(number int) string {
 	return fmt.Sprintf("FACT-%04d", number)
+}
+
+// ReturnConsecutive arma el numero de la devolucion con cuatro digitos
+func ReturnConsecutive(number int) string {
+	return fmt.Sprintf("DEV-%04d", number)
+}
+
+// CreditNoteReference arma el codigo unico que se envia a Factus
+func CreditNoteReference(id uuid.UUID) string {
+	value := strings.ReplaceAll(id.String(), "-", "")
+	if len(value) > 12 {
+		value = value[len(value)-12:]
+	}
+
+	return "NC-" + value
 }

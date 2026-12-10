@@ -110,6 +110,7 @@ type Sale struct {
 	Consultation *Consultation `json:"consultation,omitzero" model:"belongs_to"`
 	Items        []SaleItem    `json:"items,omitzero" model:"has_many"`
 	Payments     []SalePayment `json:"payments,omitzero" model:"has_many"`
+	Returns      []SaleReturn  `json:"returns,omitzero" model:"has_many"`
 }
 
 func (Sale) TableName() string {

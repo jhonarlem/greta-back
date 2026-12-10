@@ -301,6 +301,16 @@ func VoidSale(ctx context.Context, user *models.User, saleID uuid.UUID, reason s
 			return models.Sale{}, ErrSaleVoided
 		}
 
+		hasReturns, err := model.Query[models.SaleReturn]().
+			WhereEq("sale_id", sale.ID).
+			Exists(ctx)
+		if err != nil {
+			return models.Sale{}, err
+		}
+		if hasReturns {
+			return models.Sale{}, ErrSaleReturnsExist
+		}
+
 		if sale.ConsultationID == nil {
 			if err := restoreSaleStock(ctx, sale.Items); err != nil {
 				return models.Sale{}, err
@@ -598,16 +608,27 @@ func groupSaleItems(items []SaleItemInput) (map[uuid.UUID]numeric.Decimal, []uui
 
 func restoreSaleStock(ctx context.Context, items []models.SaleItem) error {
 	quantities := make(map[uuid.UUID]numeric.Decimal)
-	ids := make([]uuid.UUID, 0, len(items))
 
 	for _, item := range items {
 		if item.ProductID == nil {
 			continue
 		}
-		if _, ok := quantities[*item.ProductID]; !ok {
-			ids = append(ids, *item.ProductID)
-		}
 		quantities[*item.ProductID] = quantities[*item.ProductID].Add(item.Quantity)
+	}
+
+	return restoreStockQuantities(ctx, quantities)
+}
+
+// restoreStockQuantities suma al inventario las cantidades indicadas
+// Los productos se bloquean en orden de id para no cruzar transacciones
+func restoreStockQuantities(ctx context.Context, quantities map[uuid.UUID]numeric.Decimal) error {
+	ids := make([]uuid.UUID, 0, len(quantities))
+
+	for id, quantity := range quantities {
+		if quantity.Cmp(numeric.Decimal{}) <= 0 {
+			continue
+		}
+		ids = append(ids, id)
 	}
 
 	if len(ids) == 0 {

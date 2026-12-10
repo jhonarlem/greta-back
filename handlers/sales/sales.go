@@ -158,21 +158,23 @@ func (f *VoidRequest) Rules() validation.Rules {
 }
 
 type itemResponse struct {
-	ID           uuid.UUID           `json:"id"`
-	Type         models.SaleItemType `json:"type"`
-	ProductID    *uuid.UUID          `json:"product_id"`
-	SKU          *string             `json:"sku"`
-	Description  string              `json:"description"`
-	Quantity     numeric.Decimal     `json:"quantity"`
-	UnitPrice    int64               `json:"unit_price"`
-	UnitCost     *int64              `json:"unit_cost"`
-	Discount     int64               `json:"discount"`
-	DiscountRate numeric.Decimal     `json:"discount_rate"`
-	TaxType      models.TaxType      `json:"tax_type"`
-	TaxRate      int                 `json:"tax_rate"`
-	BaseTotal    int64               `json:"base_total"`
-	TaxTotal     int64               `json:"tax_total"`
-	Total        int64               `json:"total"`
+	ID                 uuid.UUID           `json:"id"`
+	Type               models.SaleItemType `json:"type"`
+	ProductID          *uuid.UUID          `json:"product_id"`
+	SKU                *string             `json:"sku"`
+	Description        string              `json:"description"`
+	Quantity           numeric.Decimal     `json:"quantity"`
+	UnitPrice          int64               `json:"unit_price"`
+	UnitCost           *int64              `json:"unit_cost"`
+	Discount           int64               `json:"discount"`
+	DiscountRate       numeric.Decimal     `json:"discount_rate"`
+	TaxType            models.TaxType      `json:"tax_type"`
+	TaxRate            int                 `json:"tax_rate"`
+	BaseTotal          int64               `json:"base_total"`
+	TaxTotal           int64               `json:"tax_total"`
+	Total              int64               `json:"total"`
+	ReturnedQuantity   numeric.Decimal     `json:"returned_quantity"`
+	ReturnableQuantity numeric.Decimal     `json:"returnable_quantity"`
 }
 
 type paymentResponse struct {
@@ -182,6 +184,13 @@ type paymentResponse struct {
 	Received  *int64               `json:"received"`
 	Change    *int64               `json:"change"`
 	Reference *string              `json:"reference"`
+}
+
+type returnSummaryResponse struct {
+	ID                uuid.UUID `json:"id"`
+	ConsecutiveNumber string    `json:"consecutive_number"`
+	RefundTotal       int64     `json:"refund_total"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 type saleResponse struct {
@@ -209,6 +218,7 @@ type saleResponse struct {
 	DiscountTotal             int64                   `json:"discount_total"`
 	TaxTotal                  int64                   `json:"tax_total"`
 	Total                     int64                   `json:"total"`
+	RefundedTotal             int64                   `json:"refunded_total"`
 	ElectronicStatus          models.ElectronicStatus `json:"electronic_status"`
 	ElectronicNumber          *string                 `json:"electronic_number"`
 	ReferenceCode             *string                 `json:"reference_code"`
@@ -228,6 +238,7 @@ type saleResponse struct {
 	UpdatedAt                 time.Time               `json:"updated_at"`
 	Items                     []itemResponse          `json:"items"`
 	Payments                  []paymentResponse       `json:"payments"`
+	Returns                   []returnSummaryResponse `json:"returns"`
 }
 
 func toResponse(r *web.Request, sale models.Sale) saleResponse {
@@ -251,24 +262,54 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 		petName = sale.Consultation.Pet.Name
 	}
 
+	returned := make(map[uuid.UUID]numeric.Decimal)
+	var refundedTotal int64
+	returns := make([]returnSummaryResponse, 0, len(sale.Returns))
+	for _, saleReturn := range sale.Returns {
+		refundedTotal += saleReturn.RefundTotal
+		returns = append(returns, returnSummaryResponse{
+			ID:                saleReturn.ID,
+			ConsecutiveNumber: saleReturn.ConsecutiveNumber,
+			RefundTotal:       saleReturn.RefundTotal,
+			CreatedAt:         saleReturn.CreatedAt.In(location),
+		})
+		for _, returnedItem := range saleReturn.Items {
+			returned[returnedItem.SaleItemID] = returned[returnedItem.SaleItemID].Add(returnedItem.Quantity)
+		}
+	}
+	sort.Slice(returns, func(i, j int) bool {
+		return returns[i].ID.String() < returns[j].ID.String()
+	})
+
 	items := make([]itemResponse, 0, len(sale.Items))
 	for _, item := range sale.Items {
+		returnedQuantity := numeric.New(0, 2)
+		if value, ok := returned[item.ID]; ok {
+			returnedQuantity = value
+		}
+		returnableQuantity := item.Quantity.Sub(returnedQuantity)
+		if returnableQuantity.Cmp(numeric.Decimal{}) < 0 {
+			returnableQuantity = numeric.Decimal{}
+		}
+
 		items = append(items, itemResponse{
-			ID:           item.ID,
-			Type:         item.Type,
-			ProductID:    item.ProductID,
-			SKU:          item.SKU,
-			Description:  item.Description,
-			Quantity:     item.Quantity,
-			UnitPrice:    item.UnitPrice,
-			UnitCost:     item.UnitCost,
-			Discount:     item.Discount,
-			DiscountRate: item.DiscountRate,
-			TaxType:      item.TaxType,
-			TaxRate:      item.TaxRate,
-			BaseTotal:    item.BaseTotal,
-			TaxTotal:     item.TaxTotal,
-			Total:        item.Total,
+			ID:                 item.ID,
+			Type:               item.Type,
+			ProductID:          item.ProductID,
+			SKU:                item.SKU,
+			Description:        item.Description,
+			Quantity:           item.Quantity,
+			UnitPrice:          item.UnitPrice,
+			UnitCost:           item.UnitCost,
+			Discount:           item.Discount,
+			DiscountRate:       item.DiscountRate,
+			TaxType:            item.TaxType,
+			TaxRate:            item.TaxRate,
+			BaseTotal:          item.BaseTotal,
+			TaxTotal:           item.TaxTotal,
+			Total:              item.Total,
+			ReturnedQuantity:   returnedQuantity,
+			ReturnableQuantity: returnableQuantity,
 		})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -331,6 +372,7 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 		DiscountTotal:             sale.DiscountTotal,
 		TaxTotal:                  sale.TaxTotal,
 		Total:                     sale.Total,
+		RefundedTotal:             refundedTotal,
 		ElectronicStatus:          sale.ElectronicStatus,
 		ElectronicNumber:          sale.ElectronicNumber,
 		ReferenceCode:             sale.ReferenceCode,
@@ -350,6 +392,7 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 		UpdatedAt:                 sale.UpdatedAt.In(location),
 		Items:                     items,
 		Payments:                  payments,
+		Returns:                   returns,
 	}
 }
 
@@ -367,7 +410,7 @@ func Index(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	query := model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments")
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items")
 
 	switch {
 	case user.IsVeterinario():
@@ -462,7 +505,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	sale, err := model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments").
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items").
 		FromRoute(r, "sale")
 	if err != nil {
 		return web.Fail(err)
@@ -609,8 +652,11 @@ func Void(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	if _, err := actions.VoidSale(r, user, sale.ID, form.Reason); err != nil {
-		if errors.Is(err, actions.ErrSaleVoided) {
+		switch {
+		case errors.Is(err, actions.ErrSaleVoided):
 			return web.Abortf(http.StatusConflict, mensajes.VentaAnulada)
+		case errors.Is(err, actions.ErrSaleReturnsExist):
+			return web.Abortf(http.StatusConflict, mensajes.VentaDevolucionConDevoluciones)
 		}
 		return web.Fail(err)
 	}
@@ -651,7 +697,7 @@ func parseFilterDate(value, message string) (*date.Date, *web.Response) {
 
 func loadSale(ctx context.Context, id uuid.UUID) (models.Sale, error) {
 	return model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments").
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items").
 		WhereEq("id", id).
 		First(ctx)
 }

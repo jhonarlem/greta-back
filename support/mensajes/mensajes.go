@@ -137,4 +137,13 @@ const (
 	EstadoVentaInvalido       = "El estado de la venta no es válido"
 	EstadoElectronicoInvalido = "El estado electrónico no es válido"
 	TipoPagoInvalido          = "El tipo de pago no es válido"
+
+	VentaDevolucionAnulada          = "No puedes devolver una venta anulada"
+	VentaDevolucionAceptada         = "La venta ya fue aceptada por la DIAN y necesita una nota crédito"
+	VentaDevolucionSinLineas        = "Agrega al menos una línea para devolver"
+	VentaDevolucionLineaInvalida    = "La línea de la venta no es válida"
+	VentaDevolucionLineaAjena       = "La línea no pertenece a esta venta"
+	VentaDevolucionCantidad         = "La cantidad a devolver debe ser mayor que cero"
+	VentaDevolucionCantidadExcedida = "La cantidad a devolver supera lo pendiente de la línea"
+	VentaDevolucionConDevoluciones  = "No puedes anular una venta que tiene devoluciones"
 )
