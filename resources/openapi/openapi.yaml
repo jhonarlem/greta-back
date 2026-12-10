@@ -1,0 +1,3311 @@
+openapi: 3.0.3
+info:
+  title: Greta Veterinaria API
+  version: 0.1.0
+  description: |
+    API interna de Greta Veterinaria para usuarios, terceros, mascotas,
+    veterinarios, citas, productos, consultas, tratamientos preventivos,
+    ventas y devoluciones.
+
+    La autenticación es Bearer con tokens opacos emitidos por `POST /auth/login`.
+    Todos los mensajes de error visibles están en español.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Servidor local
+tags:
+  - name: Auth
+    description: Login, sesión y logout
+  - name: Users
+    description: CRUD de usuarios, solo admin
+  - name: Municipalities
+    description: Catálogo DANE de municipios
+  - name: ThirdParties
+    description: Terceros con multirol propietario proveedor empleado
+  - name: Pets
+    description: Mascotas, carné e historia clínica
+  - name: Veterinarians
+    description: Perfiles veterinarios
+  - name: Appointments
+    description: Agenda y estados de citas
+  - name: Products
+    description: Productos, servicios e inventario
+  - name: Consultations
+    description: Consultas clínicas append-only
+  - name: PreventiveTreatments
+    description: Vacunas, desparasitaciones y alertas
+  - name: Sales
+    description: Ventas, anulación y devoluciones
+  - name: System
+    description: Versión y documentación
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Iniciar sesión
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: me
+      summary: Usuario autenticado
+      responses:
+        '200':
+          description: Usuario actual
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revocar el token actual
+      responses:
+        '204':
+          description: Token revocado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /version:
+    get:
+      tags: [System]
+      operationId: version
+      summary: Estado y versión de la API
+      security: []
+      responses:
+        '200':
+          description: Datos de la API
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+        '4XX':
+          description: Error de la solicitud
+  /docs:
+    get:
+      tags: [System]
+      operationId: swaggerUI
+      summary: Swagger UI
+      security: []
+      responses:
+        '200':
+          description: Página de Swagger UI
+          content:
+            text/html:
+              schema:
+                type: string
+        '4XX':
+          description: Error de la solicitud
+  /openapi.yaml:
+    get:
+      tags: [System]
+      operationId: openapiSpec
+      summary: Contrato OpenAPI
+      security: []
+      responses:
+        '200':
+          description: Spec YAML
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '4XX':
+          description: Error de la solicitud
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: Listar usuarios
+      description: Solo admin. Paginado por fecha de creación descendente.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Usuarios paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Users]
+      operationId: storeUser
+      summary: Crear usuario
+      description: Solo admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserStore'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/{user}:
+    parameters:
+      - $ref: '#/components/parameters/UserID'
+    get:
+      tags: [Users]
+      operationId: showUser
+      summary: Ver usuario
+      description: Solo admin.
+      responses:
+        '200':
+          description: Usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Users]
+      operationId: updateUser
+      summary: Actualizar usuario
+      description: Solo admin. Se envían solo los campos que cambian.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Users]
+      operationId: destroyUser
+      summary: Desactivar usuario
+      description: Solo admin. No borra físicamente; pone `active` en false. Un admin no puede desactivarse a sí mismo.
+      responses:
+        '204':
+          description: Usuario desactivado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /users/{user}/password:
+    parameters:
+      - $ref: '#/components/parameters/UserID'
+    put:
+      tags: [Users]
+      operationId: updateUserPassword
+      summary: Cambiar contraseña
+      description: Solo admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordUpdate'
+      responses:
+        '204':
+          description: Contraseña actualizada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /municipalities:
+    get:
+      tags: [Municipalities]
+      operationId: listMunicipalities
+      summary: Buscar municipios
+      description: Busca por nombre o departamento. Ignora mayúsculas y acepta varias palabras.
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          example: neiva
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Municipios paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMunicipalities'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /third-parties:
+    get:
+      tags: [ThirdParties]
+      operationId: listThirdParties
+      summary: Listar terceros
+      description: Solo admin. Filtra por rol, documento, estado y búsqueda.
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [owner, supplier, employee]
+        - name: document_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/DocumentType'
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Terceros paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedThirdParties'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [ThirdParties]
+      operationId: storeThirdParty
+      summary: Crear tercero
+      description: Solo admin. Debe tener al menos un rol. Si el documento es NIT, empresa y DV son obligatorios.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThirdPartyStore'
+      responses:
+        '201':
+          description: Tercero creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ThirdParty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /third-parties/{thirdParty}:
+    parameters:
+      - $ref: '#/components/parameters/ThirdPartyID'
+    get:
+      tags: [ThirdParties]
+      operationId: showThirdParty
+      summary: Ver tercero
+      description: Solo admin.
+      responses:
+        '200':
+          description: Tercero
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ThirdParty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [ThirdParties]
+      operationId: updateThirdParty
+      summary: Actualizar tercero
+      description: Solo admin. Se envían solo los campos que cambian.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThirdPartyUpdate'
+      responses:
+        '200':
+          description: Tercero actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ThirdParty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [ThirdParties]
+      operationId: destroyThirdParty
+      summary: Desactivar tercero
+      description: Solo admin. No borra físicamente; pone `is_active` en false.
+      responses:
+        '204':
+          description: Tercero desactivado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /pets:
+    get:
+      tags: [Pets]
+      operationId: listPets
+      summary: Listar mascotas
+      description: Admin y veterinario ven todas; el propietario solo las suyas.
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: species
+          in: query
+          schema:
+            $ref: '#/components/schemas/Species'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PetStatus'
+        - name: owner_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Mascotas paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPets'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Pets]
+      operationId: storePet
+      summary: Crear mascota
+      description: El propietario no manda `owner_id`; se resuelve desde su cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PetStore'
+      responses:
+        '201':
+          description: Mascota creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Pet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /pets/{pet}:
+    parameters:
+      - $ref: '#/components/parameters/PetID'
+    get:
+      tags: [Pets]
+      operationId: showPet
+      summary: Ver mascota
+      responses:
+        '200':
+          description: Mascota
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Pet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Pets]
+      operationId: updatePet
+      summary: Actualizar mascota
+      description: Solo admin puede reasignar `owner_id`. El estado `fallecida` se marca por PATCH.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PetUpdate'
+      responses:
+        '200':
+          description: Mascota actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Pet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Pets]
+      operationId: destroyPet
+      summary: Desactivar mascota
+      description: Solo admin. Pone el estado en `inactiva`. Una mascota fallecida responde 409.
+      responses:
+        '204':
+          description: Mascota desactivada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /pets/{pet}/card:
+    parameters:
+      - $ref: '#/components/parameters/PetID'
+    get:
+      tags: [Pets]
+      operationId: petCard
+      summary: Carné digital
+      description: Devuelve la mascota y sus tratamientos preventivos con estado y días para la próxima dosis.
+      responses:
+        '200':
+          description: Carné
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PetCard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /pets/{pet}/history:
+    parameters:
+      - $ref: '#/components/parameters/PetID'
+    get:
+      tags: [Pets]
+      operationId: petHistory
+      summary: Historia clínica
+      description: Junta consultas y tratamientos preventivos en una línea de tiempo.
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [consulta, preventivo]
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Historia clínica
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PetHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /veterinarians:
+    get:
+      tags: [Veterinarians]
+      operationId: listVeterinarians
+      summary: Listar veterinarios
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Veterinarios paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVeterinarians'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Veterinarians]
+      operationId: storeVeterinarian
+      summary: Crear perfil veterinario
+      description: Solo admin. El usuario debe existir con rol veterinario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarianStore'
+      responses:
+        '201':
+          description: Perfil creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Veterinarian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /veterinarians/me:
+    get:
+      tags: [Veterinarians]
+      operationId: myVeterinarian
+      summary: Mi perfil veterinario
+      responses:
+        '200':
+          description: Perfil del veterinario autenticado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Veterinarian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /veterinarians/{veterinarian}:
+    parameters:
+      - $ref: '#/components/parameters/VeterinarianID'
+    get:
+      tags: [Veterinarians]
+      operationId: showVeterinarian
+      summary: Ver veterinario
+      responses:
+        '200':
+          description: Veterinario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Veterinarian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Veterinarians]
+      operationId: updateVeterinarian
+      summary: Actualizar veterinario
+      description: El admin cambia tarjeta especialidad o estado. El veterinario solo cambia su especialidad.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VeterinarianUpdate'
+      responses:
+        '200':
+          description: Veterinario actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Veterinarian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Veterinarians]
+      operationId: destroyVeterinarian
+      summary: Desactivar veterinario
+      description: Solo admin. No borra físicamente.
+      responses:
+        '204':
+          description: Veterinario desactivado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /appointments:
+    get:
+      tags: [Appointments]
+      operationId: listAppointments
+      summary: Listar citas
+      description: Admin ve todas, veterinario su agenda y propietario las de sus mascotas.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/AppointmentStatus'
+        - name: veterinarian_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: pet_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Citas paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAppointments'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Appointments]
+      operationId: storeAppointment
+      summary: Crear cita
+      description: Valida solapamiento por veterinario y mascota. El propietario agenda en `programada`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentStore'
+      responses:
+        '201':
+          description: Cita creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /appointments/{appointment}:
+    parameters:
+      - $ref: '#/components/parameters/AppointmentID'
+    get:
+      tags: [Appointments]
+      operationId: showAppointment
+      summary: Ver cita
+      responses:
+        '200':
+          description: Cita
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Appointments]
+      operationId: updateAppointment
+      summary: Actualizar cita
+      description: No hay DELETE. Para cancelar se envía `status=cancelada`. Solo admin reasigna mascota o veterinario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppointmentUpdate'
+      responses:
+        '200':
+          description: Cita actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Appointment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: Listar productos y servicios
+      description: Admin y veterinario leen el catálogo; el propietario no.
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProductKind'
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProductCategory'
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: low_stock
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Productos paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProducts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Products]
+      operationId: storeProduct
+      summary: Crear producto o servicio
+      description: Solo admin. Los precios incluyen IVA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductStore'
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /products/{product}:
+    parameters:
+      - $ref: '#/components/parameters/ProductID'
+    get:
+      tags: [Products]
+      operationId: showProduct
+      summary: Ver producto
+      responses:
+        '200':
+          description: Producto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Actualizar producto
+      description: Solo admin. `current_stock` se puede ajustar por PATCH.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Products]
+      operationId: destroyProduct
+      summary: Desactivar producto
+      description: Solo admin. No borra físicamente.
+      responses:
+        '204':
+          description: Producto desactivado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /consultations:
+    get:
+      tags: [Consultations]
+      operationId: listConsultations
+      summary: Listar consultas
+      description: Admin y veterinario ven todas; el propietario solo las de sus mascotas.
+      parameters:
+        - name: pet_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: veterinarian_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Consultas paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConsultations'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Consultations]
+      operationId: storeConsultation
+      summary: Crear consulta
+      description: Append-only. Descuenta stock, actualiza peso y completa la cita.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsultationStore'
+      responses:
+        '201':
+          description: Consulta creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Consultation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /consultations/{consultation}:
+    parameters:
+      - $ref: '#/components/parameters/ConsultationID'
+    get:
+      tags: [Consultations]
+      operationId: showConsultation
+      summary: Ver consulta
+      responses:
+        '200':
+          description: Consulta
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Consultation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /preventive-treatments:
+    get:
+      tags: [PreventiveTreatments]
+      operationId: listPreventiveTreatments
+      summary: Listar tratamientos preventivos
+      parameters:
+        - name: pet_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: veterinarian_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/PreventiveTreatmentType'
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Tratamientos paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPreventiveTreatments'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [PreventiveTreatments]
+      operationId: storePreventiveTreatment
+      summary: Crear tratamiento preventivo
+      description: Append-only. Admin y veterinarios crean; el propietario solo lee.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreventiveTreatmentStore'
+      responses:
+        '201':
+          description: Tratamiento creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PreventiveTreatment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /preventive-treatments/alerts:
+    get:
+      tags: [PreventiveTreatments]
+      operationId: preventiveAlerts
+      summary: Alertas de próximas dosis
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 15
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Alertas paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPreventiveAlerts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /preventive-treatments/{preventiveTreatment}:
+    parameters:
+      - $ref: '#/components/parameters/PreventiveTreatmentID'
+    get:
+      tags: [PreventiveTreatments]
+      operationId: showPreventiveTreatment
+      summary: Ver tratamiento preventivo
+      responses:
+        '200':
+          description: Tratamiento
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PreventiveTreatment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sales:
+    get:
+      tags: [Sales]
+      operationId: listSales
+      summary: Listar ventas
+      description: Admin ve todas, veterinario lo que emitió y propietario lo suyo.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/SaleStatus'
+        - name: payment_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/SalePaymentType'
+        - name: electronic_status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ElectronicStatus'
+        - name: owner_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: consultation_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Ventas paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSales'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Sales]
+      operationId: storeSale
+      summary: Emitir venta
+      description: |
+        Admin y veterinario emiten ventas. Una consulta solo puede tener una venta.
+        La venta de consulta usa sus productos y no descuenta stock otra vez.
+        La venta directa descuenta stock en la misma transacción.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleStore'
+      responses:
+        '201':
+          description: Venta creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Sale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /sales/{sale}:
+    parameters:
+      - $ref: '#/components/parameters/SaleID'
+    get:
+      tags: [Sales]
+      operationId: showSale
+      summary: Ver venta
+      responses:
+        '200':
+          description: Venta
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Sale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sales/{sale}/void:
+    parameters:
+      - $ref: '#/components/parameters/SaleID'
+    post:
+      tags: [Sales]
+      operationId: voidSale
+      summary: Anular venta
+      description: Solo admin. Devuelve stock solo en venta directa. No se permite si la venta tiene devoluciones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoidSale'
+      responses:
+        '200':
+          description: Venta anulada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Sale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /sales/{sale}/returns:
+    parameters:
+      - $ref: '#/components/parameters/SaleID'
+    get:
+      tags: [Sales]
+      operationId: listSaleReturns
+      summary: Listar devoluciones de una venta
+      parameters:
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Devoluciones paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSaleReturns'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Sales]
+      operationId: storeSaleReturn
+      summary: Registrar devolución parcial o total
+      description: |
+        Admin o el veterinario que emitió la venta. La cantidad no puede superar
+        lo vendido menos lo ya devuelto. El reembolso siempre es en efectivo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleReturnStore'
+      responses:
+        '201':
+          description: Devolución creada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SaleReturn'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /sale-returns/{saleReturn}:
+    parameters:
+      - $ref: '#/components/parameters/SaleReturnID'
+    get:
+      tags: [Sales]
+      operationId: showSaleReturn
+      summary: Ver devolución
+      responses:
+        '200':
+          description: Devolución
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SaleReturn'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Token emitido por POST /auth/login.
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Número de página. El tamaño lo define PAGINATION_PER_PAGE.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    UserID:
+      name: user
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ThirdPartyID:
+      name: thirdParty
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PetID:
+      name: pet
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VeterinarianID:
+      name: veterinarian
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AppointmentID:
+      name: appointment
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProductID:
+      name: product
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ConsultationID:
+      name: consultation
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PreventiveTreatmentID:
+      name: preventiveTreatment
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SaleID:
+      name: sale
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SaleReturnID:
+      name: saleReturn
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: No autenticado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: No autorizado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: No encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflicto de negocio
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+      required: [message, errors]
+    Role:
+      type: string
+      enum: [admin, veterinario, propietario]
+    DocumentType:
+      type: string
+      enum: [CC, CE, TI, PPT, NIT]
+    Species:
+      type: string
+      enum: [perro, gato, ave, conejo, reptil, otro]
+    Sex:
+      type: string
+      enum: [macho, hembra]
+    PetStatus:
+      type: string
+      enum: [activa, inactiva, fallecida]
+    AppointmentStatus:
+      type: string
+      enum: [programada, en_atencion, completada, cancelada, no_asistio]
+    ProductKind:
+      type: string
+      enum: [producto, servicio]
+    ProductCategory:
+      type: string
+      enum: [medicamento, alimento, accesorio, higiene, insumo, otro, consulta, examen, procedimiento, otro_servicio]
+    ProductUnit:
+      type: string
+      enum: [unidad, caja, frasco, bolsa, kilo, litro, dosis, sesion]
+    TaxType:
+      type: string
+      enum: [exento, gravado]
+    PaymentMethod:
+      type: string
+      enum: [efectivo, transferencia, tarjeta, nequi, daviplata, otro]
+    SalePaymentType:
+      type: string
+      enum: [efectivo, transferencia, tarjeta, nequi, daviplata, mixto, otro]
+    SaleStatus:
+      type: string
+      enum: [pagado, anulado]
+    ElectronicStatus:
+      type: string
+      enum: [no_enviada, pendiente, enviada, aceptada, rechazada, anulada]
+    SaleItemType:
+      type: string
+      enum: [producto, servicio]
+    PreventiveTreatmentType:
+      type: string
+      enum: [vacuna, desparasitacion, otro]
+    PreventiveStatus:
+      type: string
+      enum: [vigente, proxima, vencida, sin_programar]
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@greta.com
+        password:
+          type: string
+          format: password
+          example: password
+      required: [email, password]
+    LoginResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+            expires_at:
+              type: string
+              format: date-time
+            user:
+              $ref: '#/components/schemas/User'
+          required: [token, token_type, expires_at, user]
+      required: [data]
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        email_verified_at:
+          type: string
+          format: date-time
+          nullable: true
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, name, email, role, active, created_at, updated_at]
+    UserStore:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        password_confirmation:
+          type: string
+          format: password
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+          default: true
+      required: [name, email, password, password_confirmation, role]
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+    PasswordUpdate:
+      type: object
+      properties:
+        password:
+          type: string
+          format: password
+        password_confirmation:
+          type: string
+          format: password
+      required: [password, password_confirmation]
+    Municipality:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        api_id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        department:
+          type: string
+        label:
+          type: string
+          example: Neiva - Huila
+      required: [id, api_id, code, name, department, label]
+    ThirdParty:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_owner:
+          type: boolean
+        is_supplier:
+          type: boolean
+        is_employee:
+          type: boolean
+        is_active:
+          type: boolean
+        document_type:
+          $ref: '#/components/schemas/DocumentType'
+        document_number:
+          type: string
+        dv:
+          type: integer
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        cellphone:
+          type: string
+        municipality_id:
+          type: string
+          format: uuid
+        municipality_label:
+          type: string
+        street:
+          type: string
+        organization_type:
+          type: string
+          nullable: true
+        tribute:
+          type: string
+          nullable: true
+        fiscal_responsibilities:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, is_owner, is_supplier, is_employee, is_active, document_type, document_number, name, cellphone, municipality_id, street]
+    ThirdPartyStore:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_owner:
+          type: boolean
+        is_supplier:
+          type: boolean
+        is_employee:
+          type: boolean
+        document_type:
+          $ref: '#/components/schemas/DocumentType'
+        document_number:
+          type: string
+        dv:
+          type: integer
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        cellphone:
+          type: string
+        municipality_id:
+          type: string
+          format: uuid
+        street:
+          type: string
+        organization_type:
+          type: string
+          nullable: true
+        tribute:
+          type: string
+          nullable: true
+        fiscal_responsibilities:
+          type: string
+          nullable: true
+      required: [document_type, document_number, name, cellphone, municipality_id, street]
+    ThirdPartyUpdate:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        is_owner:
+          type: boolean
+        is_supplier:
+          type: boolean
+        is_employee:
+          type: boolean
+        is_active:
+          type: boolean
+        document_type:
+          $ref: '#/components/schemas/DocumentType'
+        document_number:
+          type: string
+        dv:
+          type: integer
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+          nullable: true
+        cellphone:
+          type: string
+        municipality_id:
+          type: string
+          format: uuid
+        street:
+          type: string
+        organization_type:
+          type: string
+          nullable: true
+        tribute:
+          type: string
+          nullable: true
+        fiscal_responsibilities:
+          type: string
+          nullable: true
+    Pet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+        owner_document_number:
+          type: string
+        name:
+          type: string
+        species:
+          $ref: '#/components/schemas/Species'
+        breed:
+          type: string
+          nullable: true
+        sex:
+          $ref: '#/components/schemas/Sex'
+        birth_date_approx:
+          type: string
+          format: date
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        neutered:
+          type: boolean
+        microchip_number:
+          type: string
+          nullable: true
+        current_weight_kg:
+          type: string
+          nullable: true
+          example: "12.50"
+        status:
+          $ref: '#/components/schemas/PetStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, owner_id, name, species, sex, neutered, status]
+    PetStore:
+      type: object
+      properties:
+        owner_id:
+          type: string
+          format: uuid
+          description: Opcional para el propietario; obligatorio para admin y veterinario.
+        name:
+          type: string
+        species:
+          $ref: '#/components/schemas/Species'
+        breed:
+          type: string
+          nullable: true
+        sex:
+          $ref: '#/components/schemas/Sex'
+        birth_date_approx:
+          type: string
+          format: date
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        neutered:
+          type: boolean
+        microchip_number:
+          type: string
+          nullable: true
+        current_weight_kg:
+          type: string
+          nullable: true
+          example: "12.50"
+      required: [name, species, sex]
+    PetUpdate:
+      type: object
+      properties:
+        owner_id:
+          type: string
+          format: uuid
+          description: Solo admin puede reasignar.
+        name:
+          type: string
+        species:
+          $ref: '#/components/schemas/Species'
+        breed:
+          type: string
+          nullable: true
+        sex:
+          $ref: '#/components/schemas/Sex'
+        birth_date_approx:
+          type: string
+          format: date
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        neutered:
+          type: boolean
+        microchip_number:
+          type: string
+          nullable: true
+        current_weight_kg:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PetStatus'
+    Veterinarian:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user_name:
+          type: string
+        user_email:
+          type: string
+        user_active:
+          type: boolean
+        professional_card:
+          type: string
+        specialty:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, user_id, professional_card, is_active]
+    VeterinarianStore:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        professional_card:
+          type: string
+        specialty:
+          type: string
+          nullable: true
+      required: [user_id, professional_card]
+    VeterinarianUpdate:
+      type: object
+      properties:
+        professional_card:
+          type: string
+        specialty:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+    Appointment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pet_id:
+          type: string
+          format: uuid
+        pet_name:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+        veterinarian_id:
+          type: string
+          format: uuid
+        veterinarian_name:
+          type: string
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/AppointmentStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, pet_id, veterinarian_id, start_at, end_at, reason, status]
+    AppointmentStore:
+      type: object
+      properties:
+        pet_id:
+          type: string
+          format: uuid
+        veterinarian_id:
+          type: string
+          format: uuid
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+      required: [pet_id, veterinarian_id, start_at, end_at, reason]
+    AppointmentUpdate:
+      type: object
+      properties:
+        pet_id:
+          type: string
+          format: uuid
+        veterinarian_id:
+          type: string
+          format: uuid
+        start_at:
+          type: string
+          format: date-time
+        end_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/AppointmentStatus'
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        category:
+          $ref: '#/components/schemas/ProductCategory'
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+        purchase_price:
+          type: integer
+          format: int64
+          nullable: true
+        sale_price:
+          type: integer
+          format: int64
+          nullable: true
+        tax_type:
+          $ref: '#/components/schemas/TaxType'
+        tax_rate:
+          type: integer
+        track_stock:
+          type: boolean
+        current_stock:
+          type: string
+          example: "10.00"
+        minimum_stock:
+          type: string
+          example: "3.00"
+        is_low_stock:
+          type: boolean
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, sku, name, kind, category, unit, tax_type, tax_rate, track_stock, current_stock, minimum_stock, is_low_stock, is_active]
+    ProductStore:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        category:
+          $ref: '#/components/schemas/ProductCategory'
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+        purchase_price:
+          type: integer
+          format: int64
+          nullable: true
+        sale_price:
+          type: integer
+          format: int64
+          nullable: true
+        tax_type:
+          $ref: '#/components/schemas/TaxType'
+        tax_rate:
+          type: integer
+        track_stock:
+          type: boolean
+        current_stock:
+          type: string
+          example: "10.00"
+        minimum_stock:
+          type: string
+          example: "3.00"
+      required: [sku, name, kind, category, unit, tax_type, tax_rate, track_stock]
+    ProductUpdate:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+        category:
+          $ref: '#/components/schemas/ProductCategory'
+        unit:
+          $ref: '#/components/schemas/ProductUnit'
+        purchase_price:
+          type: integer
+          format: int64
+          nullable: true
+        sale_price:
+          type: integer
+          format: int64
+          nullable: true
+        tax_type:
+          $ref: '#/components/schemas/TaxType'
+        tax_rate:
+          type: integer
+        track_stock:
+          type: boolean
+        current_stock:
+          type: string
+        minimum_stock:
+          type: string
+        is_active:
+          type: boolean
+    ConsultationProductInput:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          example: "1.00"
+        administration_route:
+          type: string
+          nullable: true
+      required: [product_id, quantity]
+    ConsultationProduct:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        product_name:
+          type: string
+        quantity:
+          type: string
+        unit_price:
+          type: integer
+          format: int64
+        subtotal:
+          type: integer
+          format: int64
+        administration_route:
+          type: string
+          nullable: true
+    Consultation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointment_id:
+          type: string
+          format: uuid
+          nullable: true
+        pet_id:
+          type: string
+          format: uuid
+        pet_name:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+        veterinarian_id:
+          type: string
+          format: uuid
+        veterinarian_name:
+          type: string
+        consulted_at:
+          type: string
+          format: date-time
+        weight_kg:
+          type: string
+          nullable: true
+        temperature_c:
+          type: string
+          nullable: true
+        heart_rate:
+          type: integer
+          nullable: true
+        respiratory_rate:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+        symptoms:
+          type: string
+          nullable: true
+        diagnosis:
+          type: string
+        treatment:
+          type: string
+          nullable: true
+        observations:
+          type: string
+          nullable: true
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsultationProduct'
+        total:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, pet_id, veterinarian_id, consulted_at, reason, diagnosis, products, total]
+    ConsultationStore:
+      type: object
+      properties:
+        appointment_id:
+          type: string
+          format: uuid
+          nullable: true
+        pet_id:
+          type: string
+          format: uuid
+          nullable: true
+        veterinarian_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Opcional para admin. El veterinario usa su propio perfil.
+        consulted_at:
+          type: string
+          format: date-time
+          nullable: true
+        weight_kg:
+          type: string
+          nullable: true
+        temperature_c:
+          type: string
+          nullable: true
+        heart_rate:
+          type: integer
+          nullable: true
+        respiratory_rate:
+          type: integer
+          nullable: true
+        reason:
+          type: string
+        symptoms:
+          type: string
+          nullable: true
+        diagnosis:
+          type: string
+        treatment:
+          type: string
+          nullable: true
+        observations:
+          type: string
+          nullable: true
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsultationProductInput'
+      required: [pet_id, reason, diagnosis]
+    PreventiveTreatment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pet_id:
+          type: string
+          format: uuid
+        pet_name:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+        consultation_id:
+          type: string
+          format: uuid
+          nullable: true
+        veterinarian_id:
+          type: string
+          format: uuid
+        veterinarian_name:
+          type: string
+        type:
+          $ref: '#/components/schemas/PreventiveTreatmentType'
+        biological_name:
+          type: string
+        laboratory:
+          type: string
+          nullable: true
+        lot:
+          type: string
+          nullable: true
+        application_date:
+          type: string
+          format: date
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        administered_dose:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, pet_id, veterinarian_id, type, biological_name, application_date]
+    PreventiveTreatmentStore:
+      type: object
+      properties:
+        pet_id:
+          type: string
+          format: uuid
+        consultation_id:
+          type: string
+          format: uuid
+          nullable: true
+        veterinarian_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: '#/components/schemas/PreventiveTreatmentType'
+        biological_name:
+          type: string
+        laboratory:
+          type: string
+          nullable: true
+        lot:
+          type: string
+          nullable: true
+        application_date:
+          type: string
+          format: date
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        administered_dose:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required: [pet_id, type, biological_name, application_date]
+    PreventiveAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pet_id:
+          type: string
+          format: uuid
+        pet_name:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        owner_name:
+          type: string
+        veterinarian_id:
+          type: string
+          format: uuid
+        veterinarian_name:
+          type: string
+        type:
+          $ref: '#/components/schemas/PreventiveTreatmentType'
+        biological_name:
+          type: string
+        laboratory:
+          type: string
+          nullable: true
+        lot:
+          type: string
+          nullable: true
+        application_date:
+          type: string
+          format: date
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PreventiveStatus'
+        days_until_next_dose:
+          type: integer
+          nullable: true
+    PetCardTreatment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        consultation_id:
+          type: string
+          format: uuid
+          nullable: true
+        veterinarian_id:
+          type: string
+          format: uuid
+        veterinarian_name:
+          type: string
+        type:
+          $ref: '#/components/schemas/PreventiveTreatmentType'
+        biological_name:
+          type: string
+        laboratory:
+          type: string
+          nullable: true
+        lot:
+          type: string
+          nullable: true
+        application_date:
+          type: string
+          format: date
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        administered_dose:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PreventiveStatus'
+        days_until_next_dose:
+          type: integer
+          nullable: true
+    PetCard:
+      type: object
+      properties:
+        pet:
+          $ref: '#/components/schemas/Pet'
+        treatments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PetCardTreatment'
+    HistorySummary:
+      type: object
+      properties:
+        consultations:
+          type: integer
+        preventive_treatments:
+          type: integer
+        last_consultation_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_treatment_date:
+          type: string
+          format: date
+          nullable: true
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        next_dose_status:
+          type: string
+          allOf:
+            - $ref: '#/components/schemas/PreventiveStatus'
+          nullable: true
+    HistoryEvent:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [consulta, preventivo]
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+        title:
+          type: string
+        diagnosis:
+          type: string
+          nullable: true
+        treatment:
+          type: string
+          nullable: true
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          allOf:
+            - $ref: '#/components/schemas/PreventiveStatus'
+          nullable: true
+        veterinarian_name:
+          type: string
+        weight_kg:
+          type: string
+          nullable: true
+        temperature_c:
+          type: string
+          nullable: true
+    PetHistory:
+      type: object
+      properties:
+        pet:
+          $ref: '#/components/schemas/Pet'
+        summary:
+          $ref: '#/components/schemas/HistorySummary'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEvent'
+    SalePaymentInput:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        amount:
+          type: integer
+          format: int64
+        received:
+          type: integer
+          format: int64
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+      required: [method, amount]
+    SaleItemInput:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          example: "1.00"
+        discount:
+          type: integer
+          format: int64
+          default: 0
+      required: [product_id, quantity]
+    SaleStore:
+      type: object
+      description: |
+        Si viene `consultation_id` se ignora `items` y el cliente sale de la consulta.
+        Si no viene, se usa `owner_id` o los datos del cliente ocasional.
+      properties:
+        consultation_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        customer_name:
+          type: string
+          nullable: true
+        customer_document_type:
+          type: string
+          allOf:
+            - $ref: '#/components/schemas/DocumentType'
+          nullable: true
+        customer_document_number:
+          type: string
+          nullable: true
+        customer_dv:
+          type: integer
+          nullable: true
+        customer_email:
+          type: string
+          format: email
+          nullable: true
+        customer_address:
+          type: string
+          nullable: true
+        customer_phone:
+          type: string
+          nullable: true
+        customer_municipality_code:
+          type: string
+          nullable: true
+        customer_legal_organization:
+          type: string
+          nullable: true
+        customer_tribute:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleItemInput'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePaymentInput'
+        notes:
+          type: string
+          nullable: true
+      required: [payments]
+    VoidSale:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: Error de cobro
+      required: [reason]
+    SaleItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/SaleItemType'
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+        sku:
+          type: string
+          nullable: true
+        description:
+          type: string
+        quantity:
+          type: string
+        unit_price:
+          type: integer
+          format: int64
+        unit_cost:
+          type: integer
+          format: int64
+          nullable: true
+        discount:
+          type: integer
+          format: int64
+        discount_rate:
+          type: string
+        tax_type:
+          $ref: '#/components/schemas/TaxType'
+        tax_rate:
+          type: integer
+        base_total:
+          type: integer
+          format: int64
+        tax_total:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        returned_quantity:
+          type: string
+        returnable_quantity:
+          type: string
+    SalePayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        amount:
+          type: integer
+          format: int64
+        received:
+          type: integer
+          format: int64
+          nullable: true
+        change:
+          type: integer
+          format: int64
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+    SaleReturnSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        consecutive_number:
+          type: string
+          example: DEV-0001
+        refund_total:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+    Sale:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        consecutive_number:
+          type: string
+          example: FACT-0015
+        consultation_id:
+          type: string
+          format: uuid
+          nullable: true
+        pet_id:
+          type: string
+          format: uuid
+          nullable: true
+        pet_name:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        customer_name:
+          type: string
+          nullable: true
+        customer_document_type:
+          type: string
+          allOf:
+            - $ref: '#/components/schemas/DocumentType'
+          nullable: true
+        customer_document_number:
+          type: string
+          nullable: true
+        customer_dv:
+          type: integer
+          nullable: true
+        customer_email:
+          type: string
+          format: email
+          nullable: true
+        customer_address:
+          type: string
+          nullable: true
+        customer_phone:
+          type: string
+          nullable: true
+        customer_municipality_code:
+          type: string
+          nullable: true
+        customer_legal_organization:
+          type: string
+          nullable: true
+        customer_tribute:
+          type: string
+          nullable: true
+        issued_by_user_id:
+          type: string
+          format: uuid
+        issued_by_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/SaleStatus'
+        payment_type:
+          $ref: '#/components/schemas/SalePaymentType'
+        subtotal:
+          type: integer
+          format: int64
+        discount_total:
+          type: integer
+          format: int64
+        tax_total:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        refunded_total:
+          type: integer
+          format: int64
+        electronic_status:
+          $ref: '#/components/schemas/ElectronicStatus'
+        electronic_number:
+          type: string
+          nullable: true
+        reference_code:
+          type: string
+          nullable: true
+        factus_id:
+          type: integer
+          format: int64
+          nullable: true
+        cufe:
+          type: string
+          nullable: true
+        qr_code_value:
+          type: string
+          nullable: true
+        electronic_error:
+          type: string
+          nullable: true
+        electronic_attempts:
+          type: integer
+        electronic_sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        electronic_accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        voided_by_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        voided_by_name:
+          type: string
+        void_reason:
+          type: string
+          nullable: true
+        voided_at:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleItem'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePayment'
+        returns:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleReturnSummary'
+      required: [id, consecutive_number, issued_by_user_id, status, payment_type, subtotal, discount_total, tax_total, total, electronic_status, electronic_attempts, items, payments, returns]
+    SaleReturnItemInput:
+      type: object
+      properties:
+        sale_item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          example: "1.00"
+      required: [sale_item_id, quantity]
+    SaleReturnStore:
+      type: object
+      properties:
+        reason:
+          type: string
+          example: Producto vencido
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleReturnItemInput'
+      required: [reason, items]
+    SaleReturnItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sale_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          nullable: true
+        description:
+          type: string
+        quantity:
+          type: string
+        unit_price:
+          type: integer
+          format: int64
+        discount:
+          type: integer
+          format: int64
+        discount_rate:
+          type: string
+        tax_type:
+          $ref: '#/components/schemas/TaxType'
+        tax_rate:
+          type: integer
+        base_total:
+          type: integer
+          format: int64
+        tax_total:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+    SaleReturn:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        consecutive_number:
+          type: string
+          example: DEV-0001
+        reference_code:
+          type: string
+          example: NC-6eece84f7ad0
+        sale_id:
+          type: string
+          format: uuid
+        sale_consecutive_number:
+          type: string
+        reason:
+          type: string
+        refund_method:
+          type: string
+          example: efectivo
+        refund_subtotal:
+          type: integer
+          format: int64
+        refund_discount_total:
+          type: integer
+          format: int64
+        refund_tax_total:
+          type: integer
+          format: int64
+        refund_total:
+          type: integer
+          format: int64
+        correction_concept_code:
+          type: integer
+          enum: [1, 2]
+        correction_concept_name:
+          type: string
+        customization_id:
+          type: integer
+          example: 20
+        bill_number:
+          type: string
+          nullable: true
+        electronic_status:
+          $ref: '#/components/schemas/ElectronicStatus'
+        electronic_number:
+          type: string
+          nullable: true
+        factus_id:
+          type: integer
+          format: int64
+          nullable: true
+        cufe:
+          type: string
+          nullable: true
+        qr_code_value:
+          type: string
+          nullable: true
+        electronic_error:
+          type: string
+          nullable: true
+        electronic_attempts:
+          type: integer
+        electronic_sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        electronic_accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        processed_by_user_id:
+          type: string
+          format: uuid
+        processed_by_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleReturnItem'
+      required: [id, consecutive_number, reference_code, sale_id, reason, refund_method, refund_subtotal, refund_discount_total, refund_tax_total, refund_total, correction_concept_code, customization_id, electronic_status, electronic_attempts, processed_by_user_id, items]
+    Version:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        app_name:
+          type: string
+        version:
+          type: string
+          example: 0.1.0
+        environment:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    PaginationLinks:
+      type: object
+      properties:
+        url:
+          type: string
+          nullable: true
+        label:
+          type: string
+        page:
+          type: integer
+          nullable: true
+        active:
+          type: boolean
+    Pagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+        data:
+          type: array
+          items: {}
+        first_page_url:
+          type: string
+          nullable: true
+        from:
+          type: integer
+          nullable: true
+        last_page:
+          type: integer
+        last_page_url:
+          type: string
+          nullable: true
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaginationLinks'
+        next_page_url:
+          type: string
+          nullable: true
+        path:
+          type: string
+        per_page:
+          type: integer
+        prev_page_url:
+          type: string
+          nullable: true
+        to:
+          type: integer
+          nullable: true
+        total:
+          type: integer
+    PaginatedUsers:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/User'
+    PaginatedMunicipalities:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Municipality'
+    PaginatedThirdParties:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/ThirdParty'
+    PaginatedPets:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Pet'
+    PaginatedVeterinarians:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Veterinarian'
+    PaginatedAppointments:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Appointment'
+    PaginatedProducts:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Product'
+    PaginatedConsultations:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Consultation'
+    PaginatedPreventiveTreatments:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/PreventiveTreatment'
+    PaginatedPreventiveAlerts:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/PreventiveAlert'
+    PaginatedSales:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Sale'
+    PaginatedSaleReturns:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/SaleReturn'
