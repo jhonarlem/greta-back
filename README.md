@@ -150,6 +150,15 @@ curl -s http://127.0.0.1:8000/api/v1/auth/me \
   -H "Authorization: Bearer $TOKEN"
 ```
 
+## Límites de la API
+
+- El login permite 5 intentos por minuto por IP.
+- Las rutas autenticadas permiten 120 solicitudes por minuto por usuario.
+- Al exceder el límite responde `429 Too Many Requests` con el mensaje `Demasiadas solicitudes` y el header `Retry-After`.
+- Las respuestas incluyen `X-RateLimit-Limit` y `X-RateLimit-Remaining`.
+
+El throttling usa el cache configurado en `CACHE_STORE`. En producción conviene usar `database` o `redis` para que el conteo se comparta entre procesos.
+
 ## Documentación de la API
 
 - Swagger UI: `http://127.0.0.1:8000/api/v1/docs`

@@ -1,15 +1,13 @@
 package routes
 
 import (
-	frameworkauth "go.laravel.com/auth"
 	"go.laravel.com/routing"
 
-	"app/handlers/apitokens"
 	"app/handlers/products"
 )
 
 func productRoutes(route *routing.Router) {
-	authed := route.Middleware(frameworkauth.Via(apitokens.User))
+	authed := authedRoutes(route)
 
 	authed.Get("/products", products.Index)
 	authed.Post("/products", products.Store)

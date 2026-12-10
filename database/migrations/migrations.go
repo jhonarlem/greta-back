@@ -21,6 +21,7 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000005_create_sale_return_counters_table", Run: createSaleReturnCountersTable},
 	{Name: "2026_12_09_000006_create_sale_returns_table", Run: createSaleReturnsTable},
 	{Name: "2026_12_09_000007_create_sale_return_items_table", Run: createSaleReturnItemsTable},
+	{Name: "2026_12_10_000001_add_sales_issued_by_user_index", Run: addSalesIssuedByUserIndex},
 	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
 }

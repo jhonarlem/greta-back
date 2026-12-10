@@ -1,10 +1,8 @@
 package routes
 
 import (
-	frameworkauth "go.laravel.com/auth"
 	"go.laravel.com/routing"
 
-	"app/handlers/apitokens"
 	"app/handlers/userpasswords"
 	"app/handlers/users"
 	appmiddleware "app/middleware"
@@ -12,8 +10,7 @@ import (
 )
 
 func userRoutes(route *routing.Router) {
-	admin := route.Middleware(
-		frameworkauth.Via(apitokens.User),
+	admin := authedRoutes(route).Middleware(
 		appmiddleware.RequireRole{Roles: []models.Role{models.RoleAdmin}},
 	)
 

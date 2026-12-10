@@ -1,18 +1,15 @@
 package routes
 
 import (
-	frameworkauth "go.laravel.com/auth"
 	"go.laravel.com/routing"
 
-	"app/handlers/apitokens"
 	"app/handlers/thirdparties"
 	appmiddleware "app/middleware"
 	"app/models"
 )
 
 func thirdPartyRoutes(route *routing.Router) {
-	admin := route.Middleware(
-		frameworkauth.Via(apitokens.User),
+	admin := authedRoutes(route).Middleware(
 		appmiddleware.RequireRole{Roles: []models.Role{models.RoleAdmin}},
 	)
 
