@@ -1,34 +1,264 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Greta Veterinaria API
 
-## About Laravel
+Backend REST para la gestión clínica y comercial de Greta Veterinaria. Está construido con Laravel for Go y PostgreSQL, con API versionada en `/api/v1`, autenticación Bearer y respuestas en español.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+- Go 1.27
+- Laravel for Go `v0.2.0`
+- PostgreSQL
+- Inertia + React + TypeScript para la página base
+- Tailwind CSS
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Módulos
 
-## Learning Laravel
+- Autenticación con tokens opacos
+- Usuarios con UUID v7, roles y estado activo
+- Municipios DANE
+- Terceros con multirol: propietario, proveedor y empleado
+- Mascotas con carné e historia clínica
+- Veterinarios
+- Citas con control de solapamiento
+- Productos, servicios e inventario
+- Consultas clínicas append-only
+- Tratamientos preventivos y alertas
+- Ventas con pagos mixtos, descuentos y anulación
+- Devoluciones parciales y totales
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+## Requisitos
 
-## Code of Conduct
+- Go 1.27 o superior
+- PostgreSQL
+- Opcional: Node.js y npm para compilar assets
+- Opcional: Graphviz para regenerar el diagrama ER
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Instalación
 
-## Security Vulnerabilities
+1. Clona el repositorio y entra a la carpeta:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+git clone https://github.com/jhonarlem/greta-back.git
+cd greta-back
+```
 
-## License
+2. Copia las variables de entorno:
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+cp .env.example .env
+```
+
+3. Configura la conexión a PostgreSQL en `.env`:
+
+```text
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=greta-dev
+DB_USERNAME=postgres
+DB_PASSWORD=postgres
+```
+
+4. Descarga las dependencias:
+
+```bash
+go mod download
+```
+
+5. Ejecuta las migraciones:
+
+```bash
+go run . migrate
+```
+
+Si tienes el CLI `laravel` instalado, también puedes usar:
+
+```bash
+laravel migrate
+```
+
+6. Carga los datos de prueba:
+
+```bash
+go run . db:seed
+```
+
+7. Levanta el servidor:
+
+```bash
+go run . serve
+```
+
+La API queda en:
+
+```text
+http://127.0.0.1:8000/api/v1
+```
+
+Si vas a trabajar con la parte visual:
+
+```bash
+npm install
+npm run dev
+```
+
+## Credenciales de prueba
+
+| Correo | Contraseña | Rol |
+|---|---|---|
+| `admin@greta.com` | `password` | admin |
+| `veterinario@greta.com` | `password` | veterinario |
+| `propietario@greta.com` | `password` | propietario |
+| `propietario.inactivo@greta.com` | `password` | propietario inactivo |
+
+Para que la cuenta `propietario@greta.com` vea datos de propietario, debe estar vinculada a un tercero con `is_owner=true`. Se puede hacer con `PATCH /api/v1/third-parties/{thirdParty}` enviando `user_id`.
+
+## Autenticación
+
+El login devuelve un token opaco:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@greta.com","password":"password"}'
+```
+
+Respuesta:
+
+```json
+{
+  "data": {
+    "token": "token-opaco",
+    "token_type": "Bearer",
+    "expires_at": "2026-12-17T10:00:00-05:00",
+    "user": {
+      "id": "uuid",
+      "name": "ADMINISTRADOR",
+      "email": "admin@greta.com",
+      "role": "admin",
+      "active": true
+    }
+  }
+}
+```
+
+Usa el token en las demás peticiones:
+
+```bash
+TOKEN="token-opaco"
+
+curl -s http://127.0.0.1:8000/api/v1/auth/me \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+## Documentación de la API
+
+- Swagger UI: `http://127.0.0.1:8000/api/v1/docs`
+- Contrato OpenAPI: `http://127.0.0.1:8000/api/v1/openapi.yaml`
+- Archivo versionado: `resources/openapi/openapi.yaml`
+
+El spec incluye todos los endpoints, esquemas, enums, seguridad Bearer y ejemplos de ventas y devoluciones.
+
+## Endpoints principales
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `POST` | `/auth/login` | Iniciar sesión |
+| `GET` | `/auth/me` | Usuario autenticado |
+| `POST` | `/auth/logout` | Revocar token |
+| `GET` | `/version` | Estado de la API |
+| `GET` | `/users` | Listar usuarios |
+| `GET` | `/municipalities` | Buscar municipios |
+| `GET` | `/third-parties` | Listar terceros |
+| `GET` | `/pets` | Listar mascotas |
+| `GET` | `/pets/{pet}/card` | Carné digital |
+| `GET` | `/pets/{pet}/history` | Historia clínica |
+| `GET` | `/veterinarians` | Listar veterinarios |
+| `GET` | `/appointments` | Listar citas |
+| `GET` | `/products` | Listar productos |
+| `GET` | `/consultations` | Listar consultas |
+| `GET` | `/preventive-treatments` | Listar tratamientos preventivos |
+| `GET` | `/preventive-treatments/alerts` | Alertas de próximas dosis |
+| `GET` | `/sales` | Listar ventas |
+| `POST` | `/sales` | Emitir venta |
+| `POST` | `/sales/{sale}/void` | Anular venta |
+| `GET` | `/sales/{sale}/returns` | Listar devoluciones |
+| `POST` | `/sales/{sale}/returns` | Registrar devolución |
+| `GET` | `/sale-returns/{saleReturn}` | Ver devolución |
+
+Los listados son paginados con el parámetro `page`; el tamaño lo define `PAGINATION_PER_PAGE`.
+
+## Ejemplo de venta
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/sales \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "customer_name": "CLIENTE PRUEBA",
+    "customer_document_type": "CC",
+    "customer_document_number": "1020304051",
+    "items": [
+      {"product_id": "uuid-del-producto", "quantity": 2, "discount": 0}
+    ],
+    "payments": [
+      {"method": "efectivo", "amount": 60000, "received": 60000}
+    ]
+  }'
+```
+
+## Ejemplo de devolución
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/sales/{sale}/returns \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "reason": "producto vencido",
+    "items": [
+      {"sale_item_id": "uuid-de-la-linea", "quantity": 1}
+    ]
+  }'
+```
+
+El consecutivo interno de la devolución es `DEV-0001` y el código de referencia de la nota crédito es `NC-...`. El reembolso siempre es en efectivo.
+
+## Pruebas y calidad
+
+```bash
+go test ./... -count=1
+go vet ./...
+gofmt -l .
+```
+
+Las pruebas usan la base de pruebas del framework, no la base local.
+
+## Estructura del proyecto
+
+```text
+bootstrap/        configuración, CORS, errores y servicios
+routes/           rutas de la API
+handlers/         handlers HTTP por recurso
+actions/          operaciones de dominio y transacciones
+models/           modelos, enums y relaciones
+policies/         autorización por recurso
+database/         migraciones, seeders y factories
+resources/openapi contrato OpenAPI y Swagger UI
+tests/feature/    pruebas HTTP y de comportamiento
+```
+
+## Notas
+
+- `docs/` está ignorada por Git; el contrato OpenAPI vive en `resources/openapi/`.
+- No se envían facturas ni notas crédito a Factus todavía. Los campos electrónicos quedan preparados.
+- No se usan lotes ni fechas de vencimiento en productos.
+- Citas, consultas, tratamientos preventivos, ventas y devoluciones no se borran físicamente.
+- No vuelvas a correr `go run . db:seed sales` sobre una base que ya tiene ventas, porque se duplicarían los consecutivos.
+- Para regenerar el diagrama ER:
+
+```bash
+./docs/generate_er.sh
+```
+
+## Licencia
+
+Este proyecto usa la licencia MIT incluida en `LICENSE.md`.
