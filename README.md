@@ -2,6 +2,15 @@
 
 Backend REST para la gestión clínica y comercial de Greta Veterinaria. Está construido con Laravel for Go y PostgreSQL, con API versionada en `/api/v1`, autenticación Bearer y respuestas en español.
 
+## Documentación de la API
+
+Con el servidor corriendo, la documentación interactiva queda disponible en:
+
+- Swagger UI: **<http://127.0.0.1:8000/api/v1/docs>**
+- Contrato OpenAPI: **<http://127.0.0.1:8000/api/v1/openapi.yaml>**
+
+El contrato versionado está en `resources/openapi/openapi.yaml` e incluye todos los endpoints, esquemas, enums, seguridad Bearer y ejemplos de ventas y devoluciones.
+
 ## Stack
 
 - Go 1.27
@@ -159,14 +168,6 @@ curl -s http://127.0.0.1:8000/api/v1/auth/me \
 
 El throttling usa el cache configurado en `CACHE_STORE`. En producción conviene usar `database` o `redis` para que el conteo se comparta entre procesos.
 
-## Documentación de la API
-
-- Swagger UI: `http://127.0.0.1:8000/api/v1/docs`
-- Contrato OpenAPI: `http://127.0.0.1:8000/api/v1/openapi.yaml`
-- Archivo versionado: `resources/openapi/openapi.yaml`
-
-El spec incluye todos los endpoints, esquemas, enums, seguridad Bearer y ejemplos de ventas y devoluciones.
-
 ## Endpoints principales
 
 | Método | Ruta | Descripción |
@@ -253,19 +254,6 @@ policies/         autorización por recurso
 database/         migraciones, seeders y factories
 resources/openapi contrato OpenAPI y Swagger UI
 tests/feature/    pruebas HTTP y de comportamiento
-```
-
-## Notas
-
-- `docs/` está ignorada por Git; el contrato OpenAPI vive en `resources/openapi/`.
-- No se envían facturas ni notas crédito a Factus todavía. Los campos electrónicos quedan preparados.
-- No se usan lotes ni fechas de vencimiento en productos.
-- Citas, consultas, tratamientos preventivos, ventas y devoluciones no se borran físicamente.
-- No vuelvas a correr `go run . db:seed sales` sobre una base que ya tiene ventas, porque se duplicarían los consecutivos.
-- Para regenerar el diagrama ER:
-
-```bash
-./docs/generate_er.sh
 ```
 
 ## Licencia
