@@ -1,0 +1,11 @@
+.git
+.gitignore
+.idea
+.env
+app
+docs
+info
+node_modules
+public/build
+public/hot
+storage

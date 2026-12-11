@@ -4,22 +4,23 @@ import (
 	"context"
 
 	"go.laravel.com/schema"
-	"go.laravel.com/session"
 )
 
+// Los usuarios usan UUID v7 como llave primaria
+// Es un UUID ordenable por tiempo y eso evita que los indices se vuelvan lentos con el crecimiento
+// El rol y el estado activo se guardan aqui porque son la base para el control de acceso
 func createUsersTable(ctx context.Context) error {
-	err := schema.Create(ctx, "users", func(table *schema.Blueprint) {
-		table.ID()
+	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
+		table.UUID("id").Primary()
 		table.String("name")
 		table.String("email").Unique()
 		table.Timestamp("email_verified_at").Nullable()
 		table.String("password")
+		table.Enum("role", "admin", "veterinario", "propietario").Default("propietario")
+		table.Boolean("active").Default(true)
 		table.RememberToken()
 		table.Timestamps()
-	})
-	if err != nil {
-		return err
-	}
 
-	return session.CreateTable(ctx)
+		table.Index("role", "active")
+	})
 }

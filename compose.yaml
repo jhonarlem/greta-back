@@ -1,0 +1,54 @@
+name: greta-api
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: greta-dev
+      POSTGRES_USER: postgres
+      # Solo para el contenedor local. No usar en producción.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - greta-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d greta-dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_NAME: Greta API
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8000
+      APP_TIMEZONE: America/Bogota
+      DATABASE_URL: postgres://postgres@db:5432/greta-dev
+      CACHE_STORE: database
+      SESSION_DRIVER: cookie
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      OTEL_SDK_DISABLED: "true"
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173
+      API_TOKEN_TTL_HOURS: "168"
+      DOSIS_UMBRAL_DIAS: "30"
+      COMPANY_TAX_RESPONSIBLE: "true"
+      PAGINATION_PER_PAGE: "20"
+      SEED_ON_START: "true"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/api/v1/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  greta-db:
