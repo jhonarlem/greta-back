@@ -25,7 +25,7 @@ Luego abre:
 http://localhost:8000/api/v1/docs
 ```
 
-La primera vez crea las tablas y carga los datos de prueba. La base del contenedor usa autenticación `trust` solo para local; no la uses en producción. Si ya tenías un volumen de una versión anterior con contraseña, usa `docker compose down -v` una vez. La guía completa para testers está en `TESTER.md`.
+La primera vez crea las tablas y carga los datos de prueba. La base del contenedor usa autenticación `trust` solo para local; no la uses en producción. Si ya tenías un volumen de una versión anterior con contraseña, usa `docker compose down -v` una vez. En Windows, el `Dockerfile` normaliza el `entrypoint.sh` para que no falle por CRLF. La guía completa para testers está en `TESTER.md`.
 
 ## Stack
 
