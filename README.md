@@ -120,7 +120,7 @@ npm run dev
 | `propietario@greta.com` | `password` | propietario |
 | `propietario.inactivo@greta.com` | `password` | propietario inactivo |
 
-Para que la cuenta `propietario@greta.com` vea datos de propietario, debe estar vinculada a un tercero con `is_owner=true`. Se puede hacer con `PATCH /api/v1/third-parties/{thirdParty}` enviando `user_id`.
+El seeder deja la cuenta `propietario@greta.com` vinculada a `JUAN PEREZ` (CC 1020304050), dueño de LUNA y MICHI. Si ya tienes una base sembrada antes de este cambio, corre `laravel db:seed third_parties` para aplicar el enlace.
 
 ## Autenticación
 
