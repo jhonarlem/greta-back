@@ -1,14 +1,18 @@
 openapi: 3.0.3
 info:
-  title: Greta Veterinaria API
+  title: Greta API
   version: 0.1.0
   description: |
-    API interna de Greta Veterinaria para usuarios, terceros, mascotas,
-    veterinarios, citas, productos, consultas, tratamientos preventivos,
-    ventas y devoluciones.
+    API del software Greta, un sistema de gestión clínica y comercial para
+    veterinarias. Cubre usuarios, terceros, mascotas, veterinarios, citas,
+    productos, consultas, tratamientos preventivos, ventas y devoluciones.
 
     La autenticación es Bearer con tokens opacos emitidos por `POST /auth/login`.
     Todos los mensajes de error visibles están en español.
+
+    La API aplica throttling: el login permite 5 intentos por minuto por IP y
+    las rutas autenticadas permiten 120 solicitudes por minuto por usuario.
+    Al exceder el límite responde `429 Too Many Requests` con `Retry-After`.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
@@ -68,6 +72,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /auth/me:
     get:
       tags: [Auth]
@@ -1538,6 +1544,16 @@ components:
             $ref: '#/components/schemas/Error'
     Conflict:
       description: Conflicto de negocio
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Demasiadas solicitudes
+      headers:
+        Retry-After:
+          schema:
+            type: integer
       content:
         application/json:
           schema:

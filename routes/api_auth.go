@@ -1,17 +1,17 @@
 package routes
 
 import (
-	frameworkauth "go.laravel.com/auth"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
-	"app/handlers/apitokens"
 	apiauth "app/handlers/auth"
 )
 
 func authRoutes(route *routing.Router) {
-	route.Post("/auth/login", apiauth.Login)
+	route.Post("/auth/login", apiauth.Login).
+		Middleware(middleware.ThrottlePerMinute(5).WithBucket("login"))
 
-	protected := route.Middleware(frameworkauth.Via(apitokens.User))
+	protected := authedRoutes(route)
 	protected.Get("/auth/me", apiauth.Me)
 	protected.Post("/auth/logout", apiauth.Logout)
 }
