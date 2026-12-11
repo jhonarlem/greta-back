@@ -14,7 +14,7 @@ func TestTheAPIVersionEndpointReportsTheApplicationStatus(t *testing.T) {
 		AssertOK().
 		AssertJSON(map[string]string{
 			"status":      "success",
-			"app_name":    "Greta Veterinaria API",
+			"app_name":    "Greta API",
 			"version":     "0.1.0",
 			"environment": "testing",
 		}).

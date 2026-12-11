@@ -1,6 +1,6 @@
-# Greta Veterinaria API
+# Greta API
 
-Backend REST para la gestión clínica y comercial de Greta Veterinaria. Está construido con Laravel for Go y PostgreSQL, con API versionada en `/api/v1`, autenticación Bearer y respuestas en español.
+API del software Greta, un sistema de gestión clínica y comercial para veterinarias. Está construida con Laravel for Go y PostgreSQL, con versión en `/api/v1`, autenticación Bearer y respuestas en español.
 
 ## Documentación de la API
 
@@ -56,15 +56,16 @@ cd greta-back
 cp .env.example .env
 ```
 
-3. Configura la conexión a PostgreSQL en `.env`:
+3. Configura la conexión a PostgreSQL en `.env` con una sola variable:
 
 ```text
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=greta-dev
-DB_USERNAME=postgres
-DB_PASSWORD=postgres
+DATABASE_URL=postgres://postgres@127.0.0.1/greta-dev
+```
+
+Si tu PostgreSQL usa contraseña, escríbela en la URL:
+
+```text
+DATABASE_URL=postgres://postgres:tu_password@127.0.0.1/greta-dev
 ```
 
 4. Descarga las dependencias:
@@ -197,40 +198,25 @@ El throttling usa el cache configurado en `CACHE_STORE`. En producción conviene
 
 Los listados son paginados con el parámetro `page`; el tamaño lo define `PAGINATION_PER_PAGE`.
 
-## Ejemplo de venta
+## Probar desde Swagger o Postman
 
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/v1/sales \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "customer_name": "CLIENTE PRUEBA",
-    "customer_document_type": "CC",
-    "customer_document_number": "1020304051",
-    "items": [
-      {"product_id": "uuid-del-producto", "quantity": 2, "discount": 0}
-    ],
-    "payments": [
-      {"method": "efectivo", "amount": 60000, "received": 60000}
-    ]
-  }'
-```
+### Swagger UI
 
-## Ejemplo de devolución
+1. Abre <http://127.0.0.1:8000/api/v1/docs>.
+2. Ejecuta `POST /auth/login` con `admin@greta.com` y `password`.
+3. Copia el token de la respuesta.
+4. Haz clic en `Authorize` y pega el token.
+5. Prueba cualquier endpoint con `Try it out`.
 
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/v1/sales/{sale}/returns \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "reason": "producto vencido",
-    "items": [
-      {"sale_item_id": "uuid-de-la-linea", "quantity": 1}
-    ]
-  }'
-```
+### Postman
 
-El consecutivo interno de la devolución es `DEV-0001` y el código de referencia de la nota crédito es `NC-...`. El reembolso siempre es en efectivo.
+1. Importa `resources/postman/greta.postman_collection.json`.
+2. Importa `resources/postman/greta.local.postman_environment.json` y selecciónalo.
+3. Ejecuta `Auth > Login`; el token se guarda automáticamente.
+4. Ejecuta las carpetas en orden: usuario, tercero, veterinario, producto, mascota, cita, consulta, venta y devolución. Los IDs se guardan en variables.
+5. La colección usa `baseUrl=http://127.0.0.1:8000` y los mismos nombres de rutas y variables que el OpenAPI.
+
+La colección de Postman se versiona con el proyecto en `resources/postman/`.
 
 ## Pruebas y calidad
 
@@ -253,6 +239,7 @@ models/           modelos, enums y relaciones
 policies/         autorización por recurso
 database/         migraciones, seeders y factories
 resources/openapi contrato OpenAPI y Swagger UI
+resources/postman  colección y environment de Postman
 tests/feature/    pruebas HTTP y de comportamiento
 ```
 
