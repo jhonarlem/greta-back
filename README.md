@@ -11,6 +11,22 @@ Con el servidor corriendo, la documentación interactiva queda disponible en:
 
 El contrato versionado está en `resources/openapi/openapi.yaml` e incluye todos los endpoints, esquemas, enums, seguridad Bearer y ejemplos de ventas y devoluciones.
 
+## Probar con Docker
+
+Si no quieres instalar Go ni PostgreSQL, levanta todo con Docker:
+
+```bash
+docker compose up --build
+```
+
+Luego abre:
+
+```text
+http://localhost:8000/api/v1/docs
+```
+
+La primera vez crea las tablas y carga los datos de prueba. La base del contenedor usa autenticación `trust` solo para local; no la uses en producción. Si ya tenías un volumen de una versión anterior con contraseña, usa `docker compose down -v` una vez. La guía completa para testers está en `TESTER.md`.
+
 ## Stack
 
 - Go 1.27
@@ -62,11 +78,7 @@ cp .env.example .env
 DATABASE_URL=postgres://postgres@127.0.0.1/greta-dev
 ```
 
-Si tu PostgreSQL usa contraseña, escríbela en la URL:
-
-```text
-DATABASE_URL=postgres://postgres:tu_password@127.0.0.1/greta-dev
-```
+Si tu PostgreSQL usa contraseña, agrégala en la URL con el formato `usuario:contraseña@host`.
 
 4. Descarga las dependencias:
 
@@ -240,7 +252,11 @@ policies/         autorización por recurso
 database/         migraciones, seeders y factories
 resources/openapi contrato OpenAPI y Swagger UI
 resources/postman  colección y environment de Postman
-tests/feature/    pruebas HTTP y de comportamiento
+docker/            entrypoint del contenedor
+Dockerfile         imagen de la API
+compose.yaml       API y PostgreSQL juntos
+TESTER.md          guía para levantar y probar con Docker
+tests/feature/     pruebas HTTP y de comportamiento
 ```
 
 ## Licencia
