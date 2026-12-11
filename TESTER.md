@@ -72,6 +72,19 @@ docker compose down -v
 docker compose up --build
 ```
 
+## Windows
+
+Usa Docker Desktop con contenedores Linux, que es la opción normal.
+
+El Dockerfile normaliza el `entrypoint.sh` y elimina los finales de línea CRLF. Así funciona aunque Git haya descargado el archivo con formato de Windows.
+
+Si el contenedor igual falla con un error de `\r` o `no such file or directory`, vuelve a clonar con:
+
+```powershell
+git config --global core.autocrlf false
+git clone https://github.com/jhonarlem/greta-back.git
+```
+
 ## Si el puerto 8000 está ocupado
 
 Levanta con otro puerto:

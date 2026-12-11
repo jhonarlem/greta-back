@@ -20,7 +20,9 @@ COPY --from=build /out/greta ./greta
 COPY public ./public
 COPY docker/entrypoint.sh ./entrypoint.sh
 
-RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
+# Normaliza CRLF por si el repo se clona en Windows
+RUN sed -i 's/\r$//' ./entrypoint.sh \
+	&& mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs \
 	&& chmod +x ./entrypoint.sh \
 	&& chown -R greta:greta /app
 
@@ -41,4 +43,4 @@ EXPOSE 8000
 
 USER greta
 
-ENTRYPOINT ["./entrypoint.sh"]
+ENTRYPOINT ["/bin/sh", "./entrypoint.sh"]
