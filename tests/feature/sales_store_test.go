@@ -15,6 +15,7 @@ import (
 // El veterinario vende una consulta con pago en efectivo
 func TestVetsCanSellConsultations(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -28,24 +29,24 @@ func TestVetsCanSellConsultations(t *testing.T) {
 	client.WithToken(token).
 		PostJSON("/api/v1/sales", consultationSalePayload(consultation.ID.String(), cashPayment(30000, 50000))).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "FACT-0001").
+		AssertJSONPath("data.consecutive_number", "POS-0001").
 		AssertJSONPath("data.consultation_id", consultation.ID.String()).
 		AssertJSONPath("data.pet_id", pet.ID.String()).
 		AssertJSONPath("data.owner_id", pet.OwnerID.String()).
-		AssertJSONPath("data.customer_name", owner.Name).
-		AssertJSONPath("data.customer_document_number", owner.DocumentNumber).
+		AssertJSONPath("data.owner.name", owner.Name).
+		AssertJSONPath("data.owner.document_number", owner.DocumentNumber).
 		AssertJSONPath("data.status", "pagado").
 		AssertJSONPath("data.payment_type", "efectivo").
 		AssertJSONPath("data.subtotal", 25210).
 		AssertJSONPath("data.discount_total", 0).
 		AssertJSONPath("data.tax_total", 4790).
 		AssertJSONPath("data.total", 30000).
-		AssertJSONPath("data.electronic_status", "no_enviada").
+		AssertJSONPath("data.is_electronic", false).
+		AssertJSONPath("data.electronic_status", "no_aplica").
 		AssertJSONPath("data.electronic_number", nil).
-		AssertJSONPath("data.factus_id", nil).
 		AssertJSONPath("data.cufe", nil).
 		AssertJSONPath("data.qr_code_value", nil).
-		AssertJSONPath("data.reference_code", "FACT-0001").
+		AssertJSONPath("data.reference_code", nil).
 		AssertJSONCount("data.items", 1).
 		AssertJSONPath("data.items.0.sku", product.SKU).
 		AssertJSONPath("data.items.0.quantity", "1.00").
@@ -75,6 +76,7 @@ func TestVetsCanSellConsultations(t *testing.T) {
 // La venta directa a un propietario registrado descuenta stock
 func TestDirectSalesToRegisteredOwnersDecrementStock(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -82,9 +84,9 @@ func TestDirectSalesToRegisteredOwnersDecrementStock(t *testing.T) {
 	client.WithToken(token).
 		PostJSON("/api/v1/sales", directSalePayload(party.ID.String(), product.ID.String(), 2, cardPayment(40000, "AUTH-1"))).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "FACT-0001").
+		AssertJSONPath("data.consecutive_number", "POS-0001").
 		AssertJSONPath("data.owner_id", party.ID.String()).
-		AssertJSONPath("data.customer_name", party.Name).
+		AssertJSONPath("data.owner.name", party.Name).
 		AssertJSONPath("data.payment_type", "tarjeta").
 		AssertJSONPath("data.subtotal", 33613).
 		AssertJSONPath("data.tax_total", 6387).
@@ -100,20 +102,18 @@ func TestDirectSalesToRegisteredOwnersDecrementStock(t *testing.T) {
 	})
 }
 
-// La venta a un cliente ocasional guarda su snapshot y el serial de la transferencia
+// La venta sin cliente registrado queda al consumidor final y guarda el serial de la transferencia
 func TestWalkInSalesWithTransfers(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
 
 	client.WithToken(token).
-		PostJSON("/api/v1/sales", walkInSalePayload("cliente ocasional", product.ID.String(), 1, transferPayment(20000, "TRF-1"))).
+		PostJSON("/api/v1/sales", walkInSalePayload(product.ID.String(), 1, transferPayment(20000, "TRF-1"))).
 		AssertCreated().
-		AssertJSONPath("data.owner_id", nil).
-		AssertJSONPath("data.customer_name", "CLIENTE OCASIONAL").
-		AssertJSONPath("data.customer_document_type", "CC").
-		AssertJSONPath("data.customer_document_number", "1020304051").
-		AssertJSONPath("data.customer_email", "ocasional@example.com").
+		AssertJSONPath("data.owner.name", "CONSUMIDOR FINAL").
+		AssertJSONPath("data.owner.document_number", "222222222222").
 		AssertJSONPath("data.payment_type", "transferencia").
 		AssertJSONPath("data.total", 20000).
 		AssertJSONCount("data.payments", 1).
@@ -123,6 +123,7 @@ func TestWalkInSalesWithTransfers(t *testing.T) {
 // Se pueden combinar efectivo y transferencia en la misma venta
 func TestSalesAcceptMixedPayments(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -150,6 +151,7 @@ func TestSalesAcceptMixedPayments(t *testing.T) {
 // Una consulta solo puede tener una venta
 func TestConsultationsCanOnlyHaveOneSale(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -169,6 +171,7 @@ func TestConsultationsCanOnlyHaveOneSale(t *testing.T) {
 // Un veterinario no puede vender la consulta de otro
 func TestVetsCannotSellOtherVetsConsultations(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	other := client.Create(factories.Veterinarian)
 	pet := client.Create(factories.Pet)
@@ -184,6 +187,7 @@ func TestVetsCannotSellOtherVetsConsultations(t *testing.T) {
 // El admin puede vender cualquier consulta
 func TestAdminsCanSellAnyConsultation(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -198,6 +202,7 @@ func TestAdminsCanSellAnyConsultation(t *testing.T) {
 // El propietario no emite ventas
 func TestOwnersCannotCreateSales(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
 
@@ -210,6 +215,7 @@ func TestOwnersCannotCreateSales(t *testing.T) {
 // La venta necesita pagos
 func TestSalesRequirePayments(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -227,6 +233,7 @@ func TestSalesRequirePayments(t *testing.T) {
 // Los pagos deben sumar el total de la venta
 func TestSalesRejectPaymentsThatDoNotMatchTheTotal(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -240,6 +247,7 @@ func TestSalesRejectPaymentsThatDoNotMatchTheTotal(t *testing.T) {
 // El efectivo recibido debe cubrir el monto del pago
 func TestSalesRejectInsufficientCash(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -253,6 +261,7 @@ func TestSalesRejectInsufficientCash(t *testing.T) {
 // La transferencia exige serial
 func TestSalesRejectTransfersWithoutReference(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -266,6 +275,7 @@ func TestSalesRejectTransfersWithoutReference(t *testing.T) {
 // El descuento no puede superar la linea
 func TestSalesRejectInvalidDiscounts(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -282,6 +292,7 @@ func TestSalesRejectInvalidDiscounts(t *testing.T) {
 // Un producto sin precio de venta responde 422
 func TestSalesRejectProductsWithoutPrice(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := client.Create(factories.Product, func(product *models.Product) {
@@ -298,6 +309,7 @@ func TestSalesRejectProductsWithoutPrice(t *testing.T) {
 // Sin stock la venta directa responde 409
 func TestSalesRejectInsufficientStock(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 1, 20000, models.TaxGravado, 19)
@@ -314,40 +326,10 @@ func TestSalesRejectInsufficientStock(t *testing.T) {
 	})
 }
 
-// Una venta sin registrar exige el nombre del cliente
-func TestWalkInSalesRequireCustomerName(t *testing.T) {
-	client := tests.New(t)
-	_, token, _ := vetWithProfile(t, client)
-	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
-
-	client.WithToken(token).
-		PostJSON("/api/v1/sales", map[string]any{
-			"items":    []any{directSaleItem(product.ID.String(), 1, 0)},
-			"payments": []any{cashPayment(20000, 20000)},
-		}).
-		AssertUnprocessable().
-		AssertJSONPath("message", "El nombre del cliente es obligatorio para una venta sin registrar")
-}
-
-// Si hay owner_id no se mandan datos del cliente ocasional
-func TestSalesRejectOwnerAndWalkInData(t *testing.T) {
-	client := tests.New(t)
-	_, token, _ := vetWithProfile(t, client)
-	_, _, party := ownerUser(t, client)
-	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
-
-	payload := directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(20000, 20000))
-	payload["customer_name"] = "otro cliente"
-
-	client.WithToken(token).
-		PostJSON("/api/v1/sales", payload).
-		AssertUnprocessable().
-		AssertJSONPath("message", "El cliente registrado ya trae sus datos")
-}
-
 // La venta de consulta no lleva items
 func TestConsultationSalesRejectItems(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -366,6 +348,7 @@ func TestConsultationSalesRejectItems(t *testing.T) {
 // Los consecutivos de venta son seguidos
 func TestSalesUseConsecutiveNumbers(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -374,17 +357,18 @@ func TestSalesUseConsecutiveNumbers(t *testing.T) {
 	client.WithToken(token).
 		PostJSON("/api/v1/sales", payload).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "FACT-0001")
+		AssertJSONPath("data.consecutive_number", "POS-0001")
 
 	client.WithToken(token).
 		PostJSON("/api/v1/sales", payload).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "FACT-0002")
+		AssertJSONPath("data.consecutive_number", "POS-0002")
 }
 
 // El descuento se calcula con IVA incluido
 func TestSalesCalculateDiscountsWithTax(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 10000, models.TaxGravado, 19)
@@ -406,8 +390,69 @@ func TestSalesCalculateDiscountsWithTax(t *testing.T) {
 // Sin token no se puede vender
 func TestSalesStoreRequiresAuthentication(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 
 	client.PostJSON("/api/v1/sales", map[string]any{}).
 		AssertUnauthorized().
 		AssertJSONPath("message", "No autenticado")
+}
+
+// Con la facturacion electronica apagada la venta electronica responde 422
+func TestElectronicSalesRequireTheClinicSetting(t *testing.T) {
+	client := tests.New(t)
+	clinicSettings(t, client)
+	_, token, _ := vetWithProfile(t, client)
+	_, _, party := ownerUser(t, client)
+	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
+
+	payload := directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(20000, 20000))
+	payload["is_electronic"] = true
+
+	client.WithToken(token).
+		PostJSON("/api/v1/sales", payload).
+		AssertUnprocessable().
+		AssertJSONPath("message", "La clínica no tiene habilitada la facturación electrónica")
+}
+
+// Con la facturacion habilitada la venta electronica usa su propia secuencia y prefijo
+func TestElectronicSalesUseTheElectronicSequence(t *testing.T) {
+	client := tests.New(t)
+	electronicClinicSettings(t, client)
+	_, token, _ := vetWithProfile(t, client)
+	_, _, party := ownerUser(t, client)
+	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
+
+	payload := directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(20000, 20000))
+	payload["is_electronic"] = true
+
+	client.WithToken(token).
+		PostJSON("/api/v1/sales", payload).
+		AssertCreated().
+		AssertJSONPath("data.consecutive_number", "FE-0001").
+		AssertJSONPath("data.is_electronic", true).
+		AssertJSONPath("data.electronic_status", "no_enviada").
+		AssertJSONPath("data.reference_code", "FE-0001")
+
+	// La siguiente venta del POS no gasta el consecutivo electronico
+	posPayload := directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(20000, 20000))
+	client.WithToken(token).
+		PostJSON("/api/v1/sales", posPayload).
+		AssertCreated().
+		AssertJSONPath("data.consecutive_number", "POS-0001")
+}
+
+// La fecha de vencimiento solo aplica para ventas electronicas
+func TestSalesRejectDueDateWithoutElectronicMode(t *testing.T) {
+	client := tests.New(t)
+	clinicSettings(t, client)
+	_, token, _ := vetWithProfile(t, client)
+	_, _, party := ownerUser(t, client)
+	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
+
+	payload := directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(20000, 20000))
+	payload["due_date"] = "2027-01-31"
+
+	client.WithToken(token).
+		PostJSON("/api/v1/sales", payload).
+		AssertUnprocessable()
 }

@@ -18,10 +18,10 @@ func TestUsersSeederCreatesTheBaseAccounts(t *testing.T) {
 	client.Seed("users").Seed("users")
 
 	client.AssertDatabaseCount("users", 4)
-	client.AssertDatabaseHas("users", db.Values{"email": "admin@greta.com", "name": "ADMINISTRADOR", "role": "admin", "active": true})
-	client.AssertDatabaseHas("users", db.Values{"email": "veterinario@greta.com", "name": "VETERINARIO", "role": "veterinario", "active": true})
-	client.AssertDatabaseHas("users", db.Values{"email": "propietario@greta.com", "name": "PROPIETARIO", "role": "propietario", "active": true})
-	client.AssertDatabaseHas("users", db.Values{"email": "propietario.inactivo@greta.com", "name": "PROPIETARIO INACTIVO", "role": "propietario", "active": false})
+	client.AssertDatabaseHas("users", db.Values{"email": "admin@greta.com", "name": "ADMINISTRADOR", "role": "admin", "is_active": true})
+	client.AssertDatabaseHas("users", db.Values{"email": "veterinario@greta.com", "name": "VETERINARIO", "role": "veterinario", "is_active": true})
+	client.AssertDatabaseHas("users", db.Values{"email": "propietario@greta.com", "name": "PROPIETARIO", "role": "propietario", "is_active": true})
+	client.AssertDatabaseHas("users", db.Values{"email": "propietario.inactivo@greta.com", "name": "PROPIETARIO INACTIVO", "role": "propietario", "is_active": false})
 }
 
 // Si el usuario ya existe con el nombre en minuscula el seeder lo corrige
@@ -32,7 +32,7 @@ func TestUsersSeederUppercasesExistingNames(t *testing.T) {
 		user.Email = "admin@greta.com"
 		user.Name = "Administrador"
 		user.Role = models.RoleAdmin
-		user.Active = true
+		user.IsActive = true
 	})
 
 	client.Seed("users")

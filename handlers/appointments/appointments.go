@@ -306,7 +306,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if veterinarian.User != nil && !veterinarian.User.Active {
+	if veterinarian.User != nil && !veterinarian.User.IsActive {
 		return web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
 	}
 
@@ -479,7 +479,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.Active) {
+		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.IsActive) {
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
 		}
 	}

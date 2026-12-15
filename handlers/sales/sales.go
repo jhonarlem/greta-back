@@ -25,7 +25,6 @@ import (
 
 type IndexRequest struct {
 	Status           string `json:"status"`
-	PaymentType      string `json:"payment_type"`
 	ElectronicStatus string `json:"electronic_status"`
 	OwnerID          string `json:"owner_id"`
 	ConsultationID   string `json:"consultation_id"`
@@ -89,21 +88,13 @@ func (f *ItemRequest) Rules() validation.Rules {
 }
 
 type StoreRequest struct {
-	ConsultationID            *uuid.UUID           `json:"consultation_id"`
-	OwnerID                   *uuid.UUID           `json:"owner_id"`
-	CustomerName              *string              `json:"customer_name" transform:"uppercase"`
-	CustomerDocumentType      *models.DocumentType `json:"customer_document_type"`
-	CustomerDocumentNumber    *string              `json:"customer_document_number" transform:"uppercase"`
-	CustomerDV                *int                 `json:"customer_dv"`
-	CustomerEmail             *string              `json:"customer_email" transform:"lowercase"`
-	CustomerAddress           *string              `json:"customer_address" transform:"uppercase"`
-	CustomerPhone             *string              `json:"customer_phone"`
-	CustomerMunicipalityCode  *string              `json:"customer_municipality_code"`
-	CustomerLegalOrganization *string              `json:"customer_legal_organization" transform:"uppercase"`
-	CustomerTribute           *string              `json:"customer_tribute" transform:"uppercase"`
-	Payments                  []PaymentRequest     `json:"payments"`
-	Items                     []ItemRequest        `json:"items"`
-	Notes                     *string              `json:"notes" transform:"uppercase"`
+	ConsultationID *uuid.UUID       `json:"consultation_id"`
+	OwnerID        *uuid.UUID       `json:"owner_id"`
+	IsElectronic   bool             `json:"is_electronic"`
+	DueDate        *date.Date       `json:"due_date"`
+	Payments       []PaymentRequest `json:"payments"`
+	Items          []ItemRequest    `json:"items"`
+	Notes          *string          `json:"notes" transform:"uppercase"`
 }
 
 func (f *StoreRequest) Rules() validation.Rules {
@@ -117,27 +108,12 @@ func (f *StoreRequest) Rules() validation.Rules {
 				Where("is_active", true).
 				Message(mensajes.PropietarioNoExiste),
 		).Invalid(mensajes.PropietarioInvalido).Label("propietario"),
-		rule.Field(&f.CustomerName, rule.Max(255).Message(mensajes.Maximo)).Label("nombre del cliente"),
-		rule.Field(&f.CustomerDocumentType,
-			rule.In(
-				models.DocumentCC,
-				models.DocumentCE,
-				models.DocumentTI,
-				models.DocumentPPT,
-				models.DocumentNIT,
-			).Message(mensajes.DocumentoInvalido),
-		).Label("tipo de documento"),
-		rule.Field(&f.CustomerDocumentNumber, rule.Max(30).Message(mensajes.Maximo)).Label("documento del cliente"),
-		rule.Field(&f.CustomerDV,
-			rule.Min(0).Message(mensajes.DigitoInvalido),
-			rule.Max(9).Message(mensajes.DigitoInvalido),
-		).Invalid(mensajes.DigitoEntero).Label("dígito de verificación"),
-		rule.Field(&f.CustomerEmail, rule.Email.Message(mensajes.EmailInvalido)).Label("correo del cliente"),
-		rule.Field(&f.CustomerAddress, rule.Max(255).Message(mensajes.Maximo)).Label("dirección del cliente"),
-		rule.Field(&f.CustomerPhone, rule.Max(30).Message(mensajes.Maximo)).Label("teléfono del cliente"),
-		rule.Field(&f.CustomerMunicipalityCode, rule.Max(10).Message(mensajes.Maximo)).Label("municipio del cliente"),
-		rule.Field(&f.CustomerLegalOrganization, rule.Max(255).Message(mensajes.Maximo)).Label("organización legal"),
-		rule.Field(&f.CustomerTribute, rule.Max(255).Message(mensajes.Maximo)).Label("tributo"),
+		rule.Field(&f.IsElectronic).Invalid(mensajes.BooleanoInvalido).Label("facturación electrónica"),
+		rule.Field(&f.DueDate,
+			rule.When(!f.IsElectronic,
+				rule.Prohibited.Message(mensajes.VentaFechaVencimiento),
+			),
+		).Invalid(mensajes.FechaInvalida).Label("fecha de vencimiento"),
 		rule.Field(&f.Payments, rule.Max(20).Message("No puedes agregar más de 20 pagos")),
 		rule.Field(&f.Items, rule.Max(50).Message("No puedes agregar más de 50 items")),
 		rule.Field(&f.Notes, rule.Max(250).Message(mensajes.Maximo)).Label("observaciones"),
@@ -158,23 +134,23 @@ func (f *VoidRequest) Rules() validation.Rules {
 }
 
 type itemResponse struct {
-	ID                 uuid.UUID           `json:"id"`
-	Type               models.SaleItemType `json:"type"`
-	ProductID          *uuid.UUID          `json:"product_id"`
-	SKU                *string             `json:"sku"`
-	Description        string              `json:"description"`
-	Quantity           numeric.Decimal     `json:"quantity"`
-	UnitPrice          int64               `json:"unit_price"`
-	UnitCost           *int64              `json:"unit_cost"`
-	Discount           int64               `json:"discount"`
-	DiscountRate       numeric.Decimal     `json:"discount_rate"`
-	TaxType            models.TaxType      `json:"tax_type"`
-	TaxRate            int                 `json:"tax_rate"`
-	BaseTotal          int64               `json:"base_total"`
-	TaxTotal           int64               `json:"tax_total"`
-	Total              int64               `json:"total"`
-	ReturnedQuantity   numeric.Decimal     `json:"returned_quantity"`
-	ReturnableQuantity numeric.Decimal     `json:"returnable_quantity"`
+	ID                 uuid.UUID       `json:"id"`
+	ProductID          uuid.UUID       `json:"product_id"`
+	ProductName        string          `json:"product_name"`
+	SKU                string          `json:"sku"`
+	Description        string          `json:"description"`
+	Quantity           numeric.Decimal `json:"quantity"`
+	UnitPrice          int64           `json:"unit_price"`
+	UnitCost           *int64          `json:"unit_cost"`
+	Discount           int64           `json:"discount"`
+	DiscountRate       numeric.Decimal `json:"discount_rate"`
+	TaxType            models.TaxType  `json:"tax_type"`
+	TaxRate            int             `json:"tax_rate"`
+	BaseTotal          int64           `json:"base_total"`
+	TaxTotal           int64           `json:"tax_total"`
+	Total              int64           `json:"total"`
+	ReturnedQuantity   numeric.Decimal `json:"returned_quantity"`
+	ReturnableQuantity numeric.Decimal `json:"returnable_quantity"`
 }
 
 type paymentResponse struct {
@@ -193,52 +169,55 @@ type returnSummaryResponse struct {
 	CreatedAt         time.Time `json:"created_at"`
 }
 
+type ownerResponse struct {
+	ID             uuid.UUID           `json:"id"`
+	DocumentType   models.DocumentType `json:"document_type"`
+	DocumentNumber string              `json:"document_number"`
+	Name           string              `json:"name"`
+	Email          *string             `json:"email"`
+	Phone          string              `json:"phone"`
+	Address        string              `json:"address"`
+}
+
 type saleResponse struct {
-	ID                        uuid.UUID               `json:"id"`
-	ConsecutiveNumber         string                  `json:"consecutive_number"`
-	ConsultationID            *uuid.UUID              `json:"consultation_id"`
-	PetID                     *uuid.UUID              `json:"pet_id"`
-	PetName                   string                  `json:"pet_name"`
-	OwnerID                   *uuid.UUID              `json:"owner_id"`
-	CustomerName              *string                 `json:"customer_name"`
-	CustomerDocumentType      *models.DocumentType    `json:"customer_document_type"`
-	CustomerDocumentNumber    *string                 `json:"customer_document_number"`
-	CustomerDV                *int                    `json:"customer_dv"`
-	CustomerEmail             *string                 `json:"customer_email"`
-	CustomerAddress           *string                 `json:"customer_address"`
-	CustomerPhone             *string                 `json:"customer_phone"`
-	CustomerMunicipalityCode  *string                 `json:"customer_municipality_code"`
-	CustomerLegalOrganization *string                 `json:"customer_legal_organization"`
-	CustomerTribute           *string                 `json:"customer_tribute"`
-	IssuedByUserID            uuid.UUID               `json:"issued_by_user_id"`
-	IssuedByName              string                  `json:"issued_by_name"`
-	Status                    models.SaleStatus       `json:"status"`
-	PaymentType               models.SalePaymentType  `json:"payment_type"`
-	Subtotal                  int64                   `json:"subtotal"`
-	DiscountTotal             int64                   `json:"discount_total"`
-	TaxTotal                  int64                   `json:"tax_total"`
-	Total                     int64                   `json:"total"`
-	RefundedTotal             int64                   `json:"refunded_total"`
-	ElectronicStatus          models.ElectronicStatus `json:"electronic_status"`
-	ElectronicNumber          *string                 `json:"electronic_number"`
-	ReferenceCode             *string                 `json:"reference_code"`
-	FactusID                  *int64                  `json:"factus_id"`
-	CUFE                      *string                 `json:"cufe"`
-	QRCodeValue               *string                 `json:"qr_code_value"`
-	ElectronicError           *string                 `json:"electronic_error"`
-	ElectronicAttempts        int                     `json:"electronic_attempts"`
-	ElectronicSentAt          *time.Time              `json:"electronic_sent_at"`
-	ElectronicAcceptedAt      *time.Time              `json:"electronic_accepted_at"`
-	VoidedByUserID            *uuid.UUID              `json:"voided_by_user_id"`
-	VoidedByName              string                  `json:"voided_by_name"`
-	VoidReason                *string                 `json:"void_reason"`
-	VoidedAt                  *time.Time              `json:"voided_at"`
-	Notes                     *string                 `json:"notes"`
-	CreatedAt                 time.Time               `json:"created_at"`
-	UpdatedAt                 time.Time               `json:"updated_at"`
-	Items                     []itemResponse          `json:"items"`
-	Payments                  []paymentResponse       `json:"payments"`
-	Returns                   []returnSummaryResponse `json:"returns"`
+	ID                   uuid.UUID               `json:"id"`
+	ConsecutiveNumber    string                  `json:"consecutive_number"`
+	ConsultationID       *uuid.UUID              `json:"consultation_id"`
+	PetID                *uuid.UUID              `json:"pet_id"`
+	PetName              string                  `json:"pet_name"`
+	OwnerID              uuid.UUID               `json:"owner_id"`
+	Owner                *ownerResponse          `json:"owner"`
+	IssuedByUserID       uuid.UUID               `json:"issued_by_user_id"`
+	IssuedByName         string                  `json:"issued_by_name"`
+	Status               models.SaleStatus       `json:"status"`
+	PaymentType          models.SalePaymentType  `json:"payment_type"`
+	IsElectronic         bool                    `json:"is_electronic"`
+	ElectronicStatus     models.ElectronicStatus `json:"electronic_status"`
+	ReferenceCode        *string                 `json:"reference_code"`
+	ElectronicNumber     *string                 `json:"electronic_number"`
+	CUFE                 *string                 `json:"cufe"`
+	QRCodeValue          *string                 `json:"qr_code_value"`
+	PublicURL            *string                 `json:"public_url"`
+	ElectronicError      *string                 `json:"electronic_error"`
+	ElectronicAttempts   int                     `json:"electronic_attempts"`
+	ElectronicSentAt     *time.Time              `json:"electronic_sent_at"`
+	ElectronicAcceptedAt *time.Time              `json:"electronic_accepted_at"`
+	DueDate              *date.Date              `json:"due_date"`
+	Subtotal             int64                   `json:"subtotal"`
+	DiscountTotal        int64                   `json:"discount_total"`
+	TaxTotal             int64                   `json:"tax_total"`
+	Total                int64                   `json:"total"`
+	RefundedTotal        int64                   `json:"refunded_total"`
+	VoidedByUserID       *uuid.UUID              `json:"voided_by_user_id"`
+	VoidedByName         string                  `json:"voided_by_name"`
+	VoidReason           *string                 `json:"void_reason"`
+	VoidedAt             *time.Time              `json:"voided_at"`
+	Notes                *string                 `json:"notes"`
+	CreatedAt            time.Time               `json:"created_at"`
+	UpdatedAt            time.Time               `json:"updated_at"`
+	Items                []itemResponse          `json:"items"`
+	Payments             []paymentResponse       `json:"payments"`
+	Returns              []returnSummaryResponse `json:"returns"`
 }
 
 func toResponse(r *web.Request, sale models.Sale) saleResponse {
@@ -260,6 +239,19 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 		value := sale.Consultation.Pet.ID
 		petID = &value
 		petName = sale.Consultation.Pet.Name
+	}
+
+	var owner *ownerResponse
+	if sale.Owner != nil {
+		owner = &ownerResponse{
+			ID:             sale.Owner.ID,
+			DocumentType:   sale.Owner.DocumentType,
+			DocumentNumber: sale.Owner.DocumentNumber,
+			Name:           sale.Owner.Name,
+			Email:          sale.Owner.Email,
+			Phone:          sale.Owner.Cellphone,
+			Address:        sale.Owner.Street,
+		}
 	}
 
 	returned := make(map[uuid.UUID]numeric.Decimal)
@@ -292,11 +284,18 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 			returnableQuantity = numeric.Decimal{}
 		}
 
+		productName := ""
+		sku := ""
+		if item.Product != nil {
+			productName = item.Product.Name
+			sku = item.Product.SKU
+		}
+
 		items = append(items, itemResponse{
 			ID:                 item.ID,
-			Type:               item.Type,
 			ProductID:          item.ProductID,
-			SKU:                item.SKU,
+			ProductName:        productName,
+			SKU:                sku,
 			Description:        item.Description,
 			Quantity:           item.Quantity,
 			UnitPrice:          item.UnitPrice,
@@ -348,51 +347,44 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 	}
 
 	return saleResponse{
-		ID:                        sale.ID,
-		ConsecutiveNumber:         sale.ConsecutiveNumber,
-		ConsultationID:            sale.ConsultationID,
-		PetID:                     petID,
-		PetName:                   petName,
-		OwnerID:                   sale.OwnerID,
-		CustomerName:              sale.CustomerName,
-		CustomerDocumentType:      sale.CustomerDocumentType,
-		CustomerDocumentNumber:    sale.CustomerDocumentNumber,
-		CustomerDV:                sale.CustomerDV,
-		CustomerEmail:             sale.CustomerEmail,
-		CustomerAddress:           sale.CustomerAddress,
-		CustomerPhone:             sale.CustomerPhone,
-		CustomerMunicipalityCode:  sale.CustomerMunicipalityCode,
-		CustomerLegalOrganization: sale.CustomerLegalOrganization,
-		CustomerTribute:           sale.CustomerTribute,
-		IssuedByUserID:            sale.IssuedByUserID,
-		IssuedByName:              issuedByName,
-		Status:                    sale.Status,
-		PaymentType:               sale.PaymentType,
-		Subtotal:                  sale.Subtotal,
-		DiscountTotal:             sale.DiscountTotal,
-		TaxTotal:                  sale.TaxTotal,
-		Total:                     sale.Total,
-		RefundedTotal:             refundedTotal,
-		ElectronicStatus:          sale.ElectronicStatus,
-		ElectronicNumber:          sale.ElectronicNumber,
-		ReferenceCode:             sale.ReferenceCode,
-		FactusID:                  sale.FactusID,
-		CUFE:                      sale.CUFE,
-		QRCodeValue:               sale.QRCodeValue,
-		ElectronicError:           sale.ElectronicError,
-		ElectronicAttempts:        sale.ElectronicAttempts,
-		ElectronicSentAt:          electronicSentAt,
-		ElectronicAcceptedAt:      electronicAcceptedAt,
-		VoidedByUserID:            sale.VoidedByUserID,
-		VoidedByName:              voidedByName,
-		VoidReason:                sale.VoidReason,
-		VoidedAt:                  voidedAt,
-		Notes:                     sale.Notes,
-		CreatedAt:                 sale.CreatedAt.In(location),
-		UpdatedAt:                 sale.UpdatedAt.In(location),
-		Items:                     items,
-		Payments:                  payments,
-		Returns:                   returns,
+		ID:                   sale.ID,
+		ConsecutiveNumber:    sale.ConsecutiveNumber,
+		ConsultationID:       sale.ConsultationID,
+		PetID:                petID,
+		PetName:              petName,
+		OwnerID:              sale.OwnerID,
+		Owner:                owner,
+		IssuedByUserID:       sale.IssuedByUserID,
+		IssuedByName:         issuedByName,
+		Status:               sale.Status,
+		PaymentType:          models.PaymentTypeForPayments(sale.Payments),
+		IsElectronic:         sale.IsElectronic,
+		ElectronicStatus:     sale.ElectronicStatus,
+		ReferenceCode:        sale.ReferenceCode,
+		ElectronicNumber:     sale.ElectronicNumber,
+		CUFE:                 sale.CUFE,
+		QRCodeValue:          sale.QRCodeValue,
+		PublicURL:            sale.PublicURL,
+		ElectronicError:      sale.ElectronicError,
+		ElectronicAttempts:   sale.ElectronicAttempts,
+		ElectronicSentAt:     electronicSentAt,
+		ElectronicAcceptedAt: electronicAcceptedAt,
+		DueDate:              sale.DueDate,
+		Subtotal:             sale.Subtotal,
+		DiscountTotal:        sale.DiscountTotal,
+		TaxTotal:             sale.TaxTotal,
+		Total:                sale.Total,
+		RefundedTotal:        refundedTotal,
+		VoidedByUserID:       sale.VoidedByUserID,
+		VoidedByName:         voidedByName,
+		VoidReason:           sale.VoidReason,
+		VoidedAt:             voidedAt,
+		Notes:                sale.Notes,
+		CreatedAt:            sale.CreatedAt.In(location),
+		UpdatedAt:            sale.UpdatedAt.In(location),
+		Items:                items,
+		Payments:             payments,
+		Returns:              returns,
 	}
 }
 
@@ -410,7 +402,7 @@ func Index(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	query := model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items")
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "items.product", "payments", "returns", "returns.items")
 
 	switch {
 	case user.IsVeterinario():
@@ -435,20 +427,10 @@ func Index(r *web.Request) *web.Response {
 		}
 	}
 
-	if filters.PaymentType != "" {
-		switch models.SalePaymentType(filters.PaymentType) {
-		case models.SalePaymentEfectivo, models.SalePaymentTransferencia, models.SalePaymentTarjeta,
-			models.SalePaymentNequi, models.SalePaymentDaviplata, models.SalePaymentMixto, models.SalePaymentOtro:
-			query = query.WhereEq("payment_type", filters.PaymentType)
-		default:
-			return web.Abortf(http.StatusUnprocessableEntity, mensajes.TipoPagoInvalido)
-		}
-	}
-
 	if filters.ElectronicStatus != "" {
 		switch models.ElectronicStatus(filters.ElectronicStatus) {
-		case models.ElectronicNoEnviada, models.ElectronicPendiente, models.ElectronicEnviada,
-			models.ElectronicAceptada, models.ElectronicRechazada, models.ElectronicAnulada:
+		case models.ElectronicNoAplica, models.ElectronicNoEnviada, models.ElectronicPendiente,
+			models.ElectronicEnviada, models.ElectronicAceptada, models.ElectronicRechazada, models.ElectronicAnulada:
 			query = query.WhereEq("electronic_status", filters.ElectronicStatus)
 		default:
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.EstadoElectronicoInvalido)
@@ -505,7 +487,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	sale, err := model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items").
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "items.product", "payments", "returns", "returns.items").
 		FromRoute(r, "sale")
 	if err != nil {
 		return web.Fail(err)
@@ -519,6 +501,7 @@ func Show(r *web.Request) *web.Response {
 }
 
 // Store emite una venta desde una consulta o desde una venta directa
+// Sin owner_id la venta queda al CONSUMIDOR FINAL para agilizar el mostrador
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreRequest]()
 	if err != nil {
@@ -529,21 +512,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if form.ConsultationID != nil {
-		if form.OwnerID != nil || hasCustomerData(&form) || len(form.Items) > 0 {
-			return web.Invalid("consultation_id", mensajes.VentaConsultaConItems)
-		}
-	} else {
-		if form.OwnerID == nil {
-			if form.CustomerName == nil || *form.CustomerName == "" {
-				return web.Invalid("customer_name", mensajes.VentaClienteRequerido)
-			}
-		} else if hasCustomerData(&form) {
-			return web.Invalid("owner_id", mensajes.VentaClienteRegistrado)
-		}
-		if len(form.Items) == 0 {
-			return web.Invalid("items", mensajes.VentaSinItems)
-		}
+	if form.ConsultationID != nil && len(form.Items) > 0 {
+		return web.Invalid("consultation_id", mensajes.VentaConsultaConItems)
+	}
+
+	if form.ConsultationID == nil && len(form.Items) == 0 {
+		return web.Invalid("items", mensajes.VentaSinItems)
 	}
 
 	if len(form.Payments) == 0 {
@@ -551,9 +525,13 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	payments := make([]actions.SalePaymentInput, 0, len(form.Payments))
+	input := actions.SaleInput{
+		IsElectronic: form.IsElectronic,
+		DueDate:      form.DueDate,
+		Notes:        form.Notes,
+	}
 	for _, payment := range form.Payments {
-		payments = append(payments, actions.SalePaymentInput{
+		input.Payments = append(input.Payments, actions.SalePaymentInput{
 			Method:    payment.Method,
 			Amount:    payment.Amount,
 			Received:  payment.Received,
@@ -563,7 +541,7 @@ func Store(r *web.Request) *web.Response {
 
 	var sale models.Sale
 	if form.ConsultationID != nil {
-		sale, err = actions.CreateSaleFromConsultation(r, user, *form.ConsultationID, payments, form.Notes)
+		sale, err = actions.CreateSaleFromConsultation(r, user, *form.ConsultationID, input)
 	} else {
 		items := make([]actions.SaleItemInput, 0, len(form.Items))
 		for _, item := range form.Items {
@@ -573,20 +551,7 @@ func Store(r *web.Request) *web.Response {
 				Discount:  item.Discount,
 			})
 		}
-
-		customer := actions.SaleCustomerInput{
-			Name:              form.CustomerName,
-			DocumentType:      form.CustomerDocumentType,
-			DocumentNumber:    form.CustomerDocumentNumber,
-			DV:                form.CustomerDV,
-			Email:             form.CustomerEmail,
-			Address:           form.CustomerAddress,
-			Phone:             form.CustomerPhone,
-			MunicipalityCode:  form.CustomerMunicipalityCode,
-			LegalOrganization: form.CustomerLegalOrganization,
-			Tribute:           form.CustomerTribute,
-		}
-		sale, err = actions.CreateSaleDirect(r, user, form.OwnerID, customer, items, payments, form.Notes)
+		sale, err = actions.CreateSaleDirect(r, user, form.OwnerID, items, input)
 	}
 	if err != nil {
 		switch {
@@ -614,8 +579,8 @@ func Store(r *web.Request) *web.Response {
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.PropietarioNoExiste)
 		case errors.Is(err, actions.ErrSaleDiscount):
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.VentaDescuentoInvalido)
-		case errors.Is(err, actions.ErrSaleCustomerName):
-			return web.Invalid("customer_name", mensajes.VentaClienteRequerido)
+		case errors.Is(err, actions.ErrSaleElectronicDisabled):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.VentaElectronicaApagada)
 		}
 
 		var stockErr actions.InsufficientSaleStockError
@@ -669,19 +634,6 @@ func Void(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": toResponse(r, loaded)})
 }
 
-func hasCustomerData(form *StoreRequest) bool {
-	return form.CustomerName != nil ||
-		form.CustomerDocumentType != nil ||
-		form.CustomerDocumentNumber != nil ||
-		form.CustomerDV != nil ||
-		form.CustomerEmail != nil ||
-		form.CustomerAddress != nil ||
-		form.CustomerPhone != nil ||
-		form.CustomerMunicipalityCode != nil ||
-		form.CustomerLegalOrganization != nil ||
-		form.CustomerTribute != nil
-}
-
 func parseFilterDate(value, message string) (*date.Date, *web.Response) {
 	if value == "" {
 		return nil, nil
@@ -697,7 +649,7 @@ func parseFilterDate(value, message string) (*date.Date, *web.Response) {
 
 func loadSale(ctx context.Context, id uuid.UUID) (models.Sale, error) {
 	return model.Query[models.Sale]().
-		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "payments", "returns", "returns.items").
+		With("owner", "issued_by_user", "voided_by_user", "consultation", "consultation.pet", "items", "items.product", "payments", "returns", "returns.items").
 		WhereEq("id", id).
 		First(ctx)
 }

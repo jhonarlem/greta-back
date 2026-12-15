@@ -7,20 +7,20 @@ import (
 )
 
 // SaleItems guarda las lineas con precio costo impuestos y descuento congelados
+// El tipo y el sku se obtienen del producto por la relacion product_id
+// El tax_type excluido cubre los medicamentos veterinarios excluidos del IVA en Factus
 func createSaleItemsTable(ctx context.Context) error {
 	return schema.Create(ctx, "sale_items", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
-		table.ForeignUUID("sale_id").References("sales").CascadeOnDelete()
-		table.Enum("type", "producto", "servicio")
-		table.ForeignUUID("product_id").Nullable().References("products").RestrictOnDelete()
-		table.String("sku").Nullable()
+		table.ForeignUUID("sale_id").References("sales").RestrictOnDelete()
+		table.ForeignUUID("product_id").References("products").RestrictOnDelete()
 		table.String("description")
 		table.Decimal("quantity", 10, 2)
 		table.BigInteger("unit_price")
 		table.BigInteger("unit_cost").Nullable()
 		table.BigInteger("discount").Default(0)
 		table.Decimal("discount_rate", 5, 2).Default(0)
-		table.Enum("tax_type", "exento", "gravado")
+		table.Enum("tax_type", "exento", "excluido", "gravado")
 		table.Integer("tax_rate")
 		table.BigInteger("base_total")
 		table.BigInteger("tax_total")

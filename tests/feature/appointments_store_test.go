@@ -5,12 +5,11 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/tests"
 )
 
 // El admin agenda para cualquier mascota y veterinario
 func TestAdminsCanCreateAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -32,7 +31,7 @@ func TestAdminsCanCreateAppointments(t *testing.T) {
 
 // El veterinario agenda solo en su propia agenda
 func TestVetsCanCreateAppointmentsForThemselves(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 
@@ -48,7 +47,7 @@ func TestVetsCanCreateAppointmentsForThemselves(t *testing.T) {
 
 // El veterinario no puede agendar para otro veterinario
 func TestVetsCannotCreateAppointmentsForOtherVets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, _ := vetWithProfile(t, client)
 	other := client.Create(factories.Veterinarian)
 	pet := client.Create(factories.Pet)
@@ -66,7 +65,7 @@ func TestVetsCannotCreateAppointmentsForOtherVets(t *testing.T) {
 
 // El propietario agenda para sus mascotas
 func TestOwnersCanCreateAppointmentsForTheirPets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, party := ownerUser(t, client)
 	pet := client.Create(factories.Pet.For("owner", party))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -84,7 +83,7 @@ func TestOwnersCanCreateAppointmentsForTheirPets(t *testing.T) {
 
 // El propietario no puede agendar para una mascota ajena
 func TestOwnersCannotCreateAppointmentsForOtherPets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, _ := ownerUser(t, client)
 	otherPet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -102,7 +101,7 @@ func TestOwnersCannotCreateAppointmentsForOtherPets(t *testing.T) {
 
 // Dos citas del mismo veterinario no se pueden cruzar
 func TestAppointmentsRejectOverlaps(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -122,7 +121,7 @@ func TestAppointmentsRejectOverlaps(t *testing.T) {
 
 // Las citas pegadas se permiten
 func TestAppointmentsAllowAdjacentSlots(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -141,7 +140,7 @@ func TestAppointmentsAllowAdjacentSlots(t *testing.T) {
 
 // Otro veterinario puede tener cita a la misma hora con otra mascota
 func TestAppointmentsAllowAnotherVetAtTheSameTime(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	otherPet := client.Create(factories.Pet)
@@ -162,7 +161,7 @@ func TestAppointmentsAllowAnotherVetAtTheSameTime(t *testing.T) {
 
 // Una mascota no puede quedar agendada con dos veterinarios a la misma hora
 func TestAppointmentsRejectPetOverlaps(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	first := client.Create(factories.Veterinarian)
@@ -183,7 +182,7 @@ func TestAppointmentsRejectPetOverlaps(t *testing.T) {
 
 // La cita no puede terminar antes de empezar
 func TestAppointmentsRejectInvalidRange(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -201,7 +200,7 @@ func TestAppointmentsRejectInvalidRange(t *testing.T) {
 
 // La cita no puede durar mas de cuatro horas
 func TestAppointmentsRejectLongDurations(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -219,7 +218,7 @@ func TestAppointmentsRejectLongDurations(t *testing.T) {
 
 // Una mascota inactiva no se puede agendar
 func TestAppointmentsRejectInactivePets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet.State(factories.InactivePet))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -237,7 +236,7 @@ func TestAppointmentsRejectInactivePets(t *testing.T) {
 
 // Un veterinario inactivo no se puede agendar
 func TestAppointmentsRejectInactiveVets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian.State(factories.InactiveVeterinarian))
@@ -255,7 +254,7 @@ func TestAppointmentsRejectInactiveVets(t *testing.T) {
 
 // El propietario no puede agendar en el pasado
 func TestOwnersCannotCreateAppointmentsInThePast(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, party := ownerUser(t, client)
 	pet := client.Create(factories.Pet.For("owner", party))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -273,7 +272,7 @@ func TestOwnersCannotCreateAppointmentsInThePast(t *testing.T) {
 
 // El admin si puede registrar una cita pasada
 func TestAdminsCanCreateAppointmentsInThePast(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -290,7 +289,7 @@ func TestAdminsCanCreateAppointmentsInThePast(t *testing.T) {
 
 // Sin token no se puede agendar
 func TestAppointmentsStoreRequiresAuthentication(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 
 	client.PostJSON("/api/v1/appointments", map[string]any{}).
 		AssertUnauthorized().

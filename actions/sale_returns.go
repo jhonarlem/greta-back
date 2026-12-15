@@ -17,7 +17,6 @@ import (
 
 var (
 	ErrSaleReturnVoided           = errors.New("sale return for voided sale")
-	ErrSaleReturnAccepted         = errors.New("sale return for dian accepted sale")
 	ErrSaleReturnNoItems          = errors.New("sale return without items")
 	ErrSaleReturnItemNotFound     = errors.New("sale return item not found")
 	ErrSaleReturnQuantity         = errors.New("sale return quantity invalid")
@@ -30,17 +29,15 @@ type SaleReturnItemInput struct {
 	Quantity   numeric.Decimal
 }
 
+// saleReturnLine lleva el descuento repartido en memoria
+// En la base solo se guardan cantidad y totales porque el precio vive en sale_items
 type saleReturnLine struct {
-	SaleItemID   uuid.UUID
-	Quantity     numeric.Decimal
-	UnitPrice    int64
-	Discount     int64
-	DiscountRate numeric.Decimal
-	TaxType      models.TaxType
-	TaxRate      int
-	BaseTotal    int64
-	TaxTotal     int64
-	Total        int64
+	SaleItemID uuid.UUID
+	Quantity   numeric.Decimal
+	Discount   int64
+	BaseTotal  int64
+	TaxTotal   int64
+	Total      int64
 }
 
 type returnedLine struct {
@@ -66,7 +63,7 @@ func CreateSaleReturn(
 
 	return db.TransactionValue(ctx, func(ctx context.Context) (models.SaleReturn, error) {
 		sale, err := model.Query[models.Sale]().
-			With("items", "returns", "returns.items").
+			With("items", "returns", "returns.items", "returns.items.sale_item").
 			WhereEq("id", saleID).
 			LockForUpdate().
 			First(ctx)
@@ -75,9 +72,6 @@ func CreateSaleReturn(
 		}
 		if sale.Status == models.SaleAnulado {
 			return models.SaleReturn{}, ErrSaleReturnVoided
-		}
-		if sale.ElectronicStatus == models.ElectronicAceptada {
-			return models.SaleReturn{}, ErrSaleReturnAccepted
 		}
 
 		requested := groupReturnItems(inputs)
@@ -124,55 +118,54 @@ func CreateSaleReturn(
 			refundTax += line.TaxTotal
 			refundTotal += line.Total
 
-			if item.ProductID != nil {
-				quantities[*item.ProductID] = quantities[*item.ProductID].Add(quantity)
-			}
+			quantities[item.ProductID] = quantities[item.ProductID].Add(quantity)
 		}
 
-		fullAnnulment := len(sale.Returns) == 0
-		if fullAnnulment {
+		// La nota credito queda como anulacion total solo cuando la primera devolucion cubre toda la venta
+		fullyReturned := len(sale.Returns) == 0
+		if fullyReturned {
 			for _, item := range sale.Items {
 				before := previous[item.ID]
 				if before.Quantity.Add(requested[item.ID]).Cmp(item.Quantity) != 0 {
-					fullAnnulment = false
+					fullyReturned = false
 					break
 				}
 			}
 		}
-
 		correctionConcept := models.SaleReturnPartialReturn
-		if fullAnnulment {
+		if fullyReturned {
 			correctionConcept = models.SaleReturnFullAnnulment
 		}
 
-		counter, err := model.Query[models.SaleReturnCounter]().
-			WhereEq("id", 1).
-			LockForUpdate().
-			First(ctx)
+		next, err := nextSaleReturnNumber(ctx)
 		if err != nil {
 			return models.SaleReturn{}, err
 		}
 
-		next := counter.LastNumber + 1
-		if err := model.Update(ctx, &counter, db.Values{"last_number": next}); err != nil {
+		settings, err := ClinicSettingsFor(ctx)
+		if err != nil {
 			return models.SaleReturn{}, err
 		}
 
+		isElectronic := sale.IsElectronic
 		saleReturn := models.SaleReturn{
-			ConsecutiveNumber:     sales.ReturnConsecutive(next),
-			ReferenceCode:         sales.CreditNoteReference(uuid.NewV7()),
+			ConsecutiveNumber:     sales.ReturnConsecutive(settings.ReturnPrefix, next),
 			SaleID:                sale.ID,
 			Reason:                reason,
 			RefundSubtotal:        refundSubtotal,
 			RefundDiscountTotal:   refundDiscount,
 			RefundTaxTotal:        refundTax,
 			RefundTotal:           refundTotal,
+			IsElectronic:          isElectronic,
+			ElectronicStatus:      electronicStatusFor(isElectronic),
 			CorrectionConceptCode: correctionConcept,
 			CustomizationID:       20,
-			BillNumber:            sale.ElectronicNumber,
-			ElectronicStatus:      models.ElectronicNoEnviada,
-			ElectronicAttempts:    0,
 			ProcessedByUserID:     user.ID,
+		}
+		if isElectronic {
+			saleReturn.BillNumber = sale.ElectronicNumber
+			reference := sales.CreditNoteReference(uuid.NewV7())
+			saleReturn.ReferenceCode = &reference
 		}
 		if err := model.Create(ctx, &saleReturn); err != nil {
 			return models.SaleReturn{}, err
@@ -183,11 +176,6 @@ func CreateSaleReturn(
 				SaleReturnID: saleReturn.ID,
 				SaleItemID:   line.SaleItemID,
 				Quantity:     line.Quantity,
-				UnitPrice:    line.UnitPrice,
-				Discount:     line.Discount,
-				DiscountRate: line.DiscountRate,
-				TaxType:      line.TaxType,
-				TaxRate:      line.TaxRate,
 				BaseTotal:    line.BaseTotal,
 				TaxTotal:     line.TaxTotal,
 				Total:        line.Total,
@@ -214,16 +202,23 @@ func groupReturnItems(inputs []SaleReturnItemInput) map[uuid.UUID]numeric.Decima
 	return grouped
 }
 
+// returnedLines suma lo que ya se devolvio de cada linea de la venta
+// El descuento devuelto sale de la diferencia entre el bruto congelado y el total guardado
 func returnedLines(returns []models.SaleReturn) map[uuid.UUID]returnedLine {
 	lines := make(map[uuid.UUID]returnedLine)
 	for _, saleReturn := range returns {
 		for _, item := range saleReturn.Items {
 			line := lines[item.SaleItemID]
 			line.Quantity = line.Quantity.Add(item.Quantity)
-			line.Discount += item.Discount
 			line.BaseTotal += item.BaseTotal
 			line.TaxTotal += item.TaxTotal
 			line.Total += item.Total
+
+			if item.SaleItem != nil {
+				gross := int64(math.Round(item.Quantity.Float64() * float64(item.SaleItem.UnitPrice)))
+				line.Discount += maxInt64(gross-item.Total, 0)
+			}
+
 			lines[item.SaleItemID] = line
 		}
 	}
@@ -238,23 +233,19 @@ func buildSaleReturnLine(
 	remaining numeric.Decimal,
 ) saleReturnLine {
 	gross := int64(math.Round(quantity.Float64() * float64(item.UnitPrice)))
-	maxDiscount := int64(math.Floor(quantity.Float64() * float64(item.UnitPrice)))
+	maxDiscount := gross
 
 	if quantity.Cmp(remaining) == 0 {
 		discount := maxInt64(item.Discount-previous.Discount, 0)
 		discount = minInt64(discount, maxDiscount)
 
 		return saleReturnLine{
-			SaleItemID:   item.ID,
-			Quantity:     quantity,
-			UnitPrice:    item.UnitPrice,
-			Discount:     discount,
-			DiscountRate: sales.DiscountRate(gross, discount),
-			TaxType:      item.TaxType,
-			TaxRate:      item.TaxRate,
-			BaseTotal:    maxInt64(item.BaseTotal-previous.BaseTotal, 0),
-			TaxTotal:     maxInt64(item.TaxTotal-previous.TaxTotal, 0),
-			Total:        maxInt64(item.Total-previous.Total, 0),
+			SaleItemID: item.ID,
+			Quantity:   quantity,
+			Discount:   discount,
+			BaseTotal:  maxInt64(item.BaseTotal-previous.BaseTotal, 0),
+			TaxTotal:   maxInt64(item.TaxTotal-previous.TaxTotal, 0),
+			Total:      maxInt64(item.Total-previous.Total, 0),
 		}
 	}
 
@@ -286,16 +277,12 @@ func buildSaleReturnLine(
 	}
 
 	return saleReturnLine{
-		SaleItemID:   item.ID,
-		Quantity:     quantity,
-		UnitPrice:    item.UnitPrice,
-		Discount:     maxInt64(discount, 0),
-		DiscountRate: sales.DiscountRate(gross, maxInt64(discount, 0)),
-		TaxType:      item.TaxType,
-		TaxRate:      item.TaxRate,
-		BaseTotal:    maxInt64(base, 0),
-		TaxTotal:     maxInt64(tax, 0),
-		Total:        maxInt64(total, 0),
+		SaleItemID: item.ID,
+		Quantity:   quantity,
+		Discount:   maxInt64(discount, 0),
+		BaseTotal:  maxInt64(base, 0),
+		TaxTotal:   maxInt64(tax, 0),
+		Total:      maxInt64(total, 0),
 	}
 }
 

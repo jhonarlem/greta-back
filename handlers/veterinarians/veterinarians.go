@@ -89,7 +89,7 @@ func toResponse(veterinarian models.Veterinarian) veterinarianResponse {
 	if veterinarian.User != nil {
 		userName = veterinarian.User.Name
 		userEmail = veterinarian.User.Email
-		userActive = veterinarian.User.Active
+		userActive = veterinarian.User.IsActive
 	}
 
 	return veterinarianResponse{

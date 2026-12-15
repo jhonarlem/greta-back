@@ -16,6 +16,7 @@ import (
 // Una devolución parcial reparte descuento e IVA y no cambia la venta original
 func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	vet, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -34,8 +35,8 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 	client.WithToken(vetToken).
 		PostJSON("/api/v1/sales/"+sale.ID.String()+"/returns", saleReturnPayload("producto vencido", saleReturnLine(line.ID.String(), 1))).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "DEV-0001").
-		AssertJSONPath("data.sale_consecutive_number", "FACT-0001").
+		AssertJSONPath("data.consecutive_number", "NC-0001").
+		AssertJSONPath("data.sale_consecutive_number", "POS-0001").
 		AssertJSONPath("data.reason", "PRODUCTO VENCIDO").
 		AssertJSONPath("data.refund_method", "efectivo").
 		AssertJSONPath("data.refund_subtotal", 24369).
@@ -45,9 +46,9 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.correction_concept_code", 1).
 		AssertJSONPath("data.customization_id", 20).
 		AssertJSONPath("data.bill_number", nil).
-		AssertJSONPath("data.electronic_status", "no_enviada").
+		AssertJSONPath("data.is_electronic", false).
+		AssertJSONPath("data.electronic_status", "no_aplica").
 		AssertJSONPath("data.electronic_number", nil).
-		AssertJSONPath("data.factus_id", nil).
 		AssertJSONPath("data.electronic_attempts", 0).
 		AssertJSONPath("data.processed_by_user_id", vet.ID.String()).
 		AssertJSONCount("data.items", 1).
@@ -55,7 +56,6 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.items.0.quantity", "1.00").
 		AssertJSONPath("data.items.0.unit_price", 30000).
 		AssertJSONPath("data.items.0.discount", 1000).
-		AssertJSONPath("data.items.0.discount_rate", "3.33").
 		AssertJSONPath("data.items.0.tax_type", "gravado").
 		AssertJSONPath("data.items.0.tax_rate", 19).
 		AssertJSONPath("data.items.0.base_total", 24369).
@@ -63,13 +63,13 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.items.0.total", 29000)
 
 	first, err := model.Query[models.SaleReturn]().
-		WhereEq("consecutive_number", "DEV-0001").
+		WhereEq("consecutive_number", "NC-0001").
 		First(client.Context())
 	if err != nil {
 		t.Fatalf("no se encontró la devolución: %v", err)
 	}
-	if !strings.HasPrefix(first.ReferenceCode, "NC-") {
-		t.Fatalf("el código de referencia de la nota crédito es inválido: %s", first.ReferenceCode)
+	if first.ReferenceCode != nil {
+		t.Fatalf("la devolución del POS no debe llevar código de referencia: %v", first.ReferenceCode)
 	}
 
 	client.AssertDatabaseHas("sales", db.Values{"id": sale.ID, "status": "pagado"})
@@ -86,7 +86,7 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.status", "pagado").
 		AssertJSONPath("data.refunded_total", 29000).
 		AssertJSONCount("data.returns", 1).
-		AssertJSONPath("data.returns.0.consecutive_number", "DEV-0001").
+		AssertJSONPath("data.returns.0.consecutive_number", "NC-0001").
 		AssertJSONPath("data.items.0.returned_quantity", "1.00").
 		AssertJSONPath("data.items.0.returnable_quantity", "1.00")
 
@@ -99,7 +99,7 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 	client.WithToken(vetToken).
 		PostJSON("/api/v1/sales/"+sale.ID.String()+"/returns", saleReturnPayload("segunda parte", saleReturnLine(line.ID.String(), 1))).
 		AssertCreated().
-		AssertJSONPath("data.consecutive_number", "DEV-0002").
+		AssertJSONPath("data.consecutive_number", "NC-0002").
 		AssertJSONPath("data.refund_subtotal", 24370).
 		AssertJSONPath("data.refund_discount_total", 1000).
 		AssertJSONPath("data.refund_tax_total", 4630).
@@ -128,6 +128,7 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 // Las líneas repetidas se agrupan y el total devuelto cuadra exacto
 func TestSaleReturnsGroupRepeatedLines(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -148,7 +149,6 @@ func TestSaleReturnsGroupRepeatedLines(t *testing.T) {
 		AssertCreated().
 		AssertJSONCount("data.items", 1).
 		AssertJSONPath("data.items.0.quantity", "1.00").
-		AssertJSONPath("data.items.0.discount_rate", "0.00").
 		AssertJSONPath("data.refund_subtotal", 25210).
 		AssertJSONPath("data.refund_tax_total", 4790).
 		AssertJSONPath("data.refund_total", 30000).
@@ -159,6 +159,7 @@ func TestSaleReturnsGroupRepeatedLines(t *testing.T) {
 // En una venta de consulta la devolución también repone el stock
 func TestSaleReturnsRestoreStockForConsultationSales(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -197,6 +198,7 @@ func TestSaleReturnsRestoreStockForConsultationSales(t *testing.T) {
 // Una venta anulada no acepta devoluciones
 func TestVoidedSalesCannotBeReturned(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -224,6 +226,7 @@ func TestVoidedSalesCannotBeReturned(t *testing.T) {
 // Solo el admin o el veterinario que emitió la venta procesan devoluciones
 func TestSaleReturnsRequireAdminOrTheIssuingVet(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, issuingToken, _ := vetWithProfile(t, client)
 	_, otherToken, _ := vetWithProfile(t, client)
 	_, ownerToken, party := ownerUser(t, client)
@@ -265,9 +268,10 @@ func TestSaleReturnsRequireAdminOrTheIssuingVet(t *testing.T) {
 	client.AssertDatabaseCount("sale_returns", 2)
 }
 
-// Una venta aceptada por la DIAN necesita nota crédito antes de devolverse
-func TestSalesAcceptedByDianCannotBeReturned(t *testing.T) {
+// Una venta electronica aceptada se devuelve con los datos de la nota credito
+func TestElectronicSaleReturnsGetCreditNoteData(t *testing.T) {
 	client := tests.New(t)
+	electronicClinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -280,22 +284,36 @@ func TestSalesAcceptedByDianCannotBeReturned(t *testing.T) {
 	line := sale.Items[0]
 
 	if err := model.Update(client.Context(), &sale, db.Values{
+		"is_electronic":     true,
 		"electronic_status": models.ElectronicAceptada,
+		"electronic_number": "FE-1",
+		"reference_code":    "FE-1",
 	}); err != nil {
-		t.Fatalf("no se pudo marcar la venta como aceptada: %v", err)
+		t.Fatalf("no se pudo marcar la venta como electrónica: %v", err)
 	}
 
 	client.WithToken(vetToken).
 		PostJSON("/api/v1/sales/"+sale.ID.String()+"/returns", saleReturnPayload("dian", saleReturnLine(line.ID.String(), 1))).
-		AssertConflict().
-		AssertJSONPath("message", "La venta ya fue aceptada por la DIAN y necesita una nota crédito")
+		AssertCreated().
+		AssertJSONPath("data.is_electronic", true).
+		AssertJSONPath("data.electronic_status", "no_enviada").
+		AssertJSONPath("data.correction_concept_code", 2).
+		AssertJSONPath("data.bill_number", "FE-1").
+		AssertJSONPath("data.refund_total", 20000)
 
-	client.AssertDatabaseCount("sale_returns", 0)
+	returned, err := model.Query[models.SaleReturn]().First(client.Context())
+	if err != nil {
+		t.Fatalf("no se encontró la devolución: %v", err)
+	}
+	if returned.ReferenceCode == nil || !strings.HasPrefix(*returned.ReferenceCode, "NC-") {
+		t.Fatalf("el código de referencia de la nota crédito es inválido: %v", returned.ReferenceCode)
+	}
 }
 
 // La línea debe pertenecer a la venta que se está devolviendo
 func TestSaleReturnsRejectItemsFromAnotherSale(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -322,6 +340,7 @@ func TestSaleReturnsRejectItemsFromAnotherSale(t *testing.T) {
 // La devolución exige motivo líneas y autenticación
 func TestSaleReturnsRequireReasonItemsAndAuthentication(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	admin := adminToken(t, client)
 	sale := client.Create(factories.Sale)
 	path := "/api/v1/sales/" + sale.ID.String() + "/returns"

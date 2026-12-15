@@ -47,8 +47,9 @@ La primera vez crea las tablas y carga los datos de prueba. La base del contened
 - Productos, servicios e inventario
 - Consultas clínicas append-only
 - Tratamientos preventivos y alertas
-- Ventas con pagos mixtos, descuentos y anulación
-- Devoluciones parciales y totales
+- Ventas con pagos mixtos, descuentos y anulación en modo híbrido POS o factura electrónica Factus v2
+- Devoluciones parciales y totales con nota crédito electrónica
+- Configuración de la clínica con prefijos de consecutivos y facturación electrónica
 
 ## Requisitos
 
@@ -207,6 +208,8 @@ El throttling usa el cache configurado en `CACHE_STORE`. En producción conviene
 | `GET` | `/sales/{sale}/returns` | Listar devoluciones |
 | `POST` | `/sales/{sale}/returns` | Registrar devolución |
 | `GET` | `/sale-returns/{saleReturn}` | Ver devolución |
+| `GET` | `/settings` | Configuración de la clínica |
+| `PATCH` | `/settings` | Actualizar configuración (solo admin) |
 
 Los listados son paginados con el parámetro `page`; el tamaño lo define `PAGINATION_PER_PAGE`.
 

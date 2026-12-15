@@ -44,12 +44,14 @@ const (
 	ProductUnitSesion ProductUnit = "sesion"
 )
 
-// TaxType distingue exento de una tarifa gravada con 0%
+// TaxType distingue exento excluido y gravado
+// Los medicamentos veterinarios excluidos se reportan a Factus con is_excluded
 type TaxType string
 
 const (
-	TaxExento  TaxType = "exento"
-	TaxGravado TaxType = "gravado"
+	TaxExento   TaxType = "exento"
+	TaxExcluido TaxType = "excluido"
+	TaxGravado  TaxType = "gravado"
 )
 
 // Product es lo que se vende o se usa en la clinica

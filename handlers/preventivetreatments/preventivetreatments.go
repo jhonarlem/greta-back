@@ -2,6 +2,7 @@ package preventivetreatments
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 	"uuid"
@@ -29,17 +30,19 @@ type IndexRequest struct {
 }
 
 type StoreRequest struct {
-	PetID            uuid.UUID                      `json:"pet_id"`
-	ConsultationID   *uuid.UUID                     `json:"consultation_id"`
-	VeterinarianID   *uuid.UUID                     `json:"veterinarian_id"`
-	Type             models.PreventiveTreatmentType `json:"type"`
-	BiologicalName   string                         `json:"biological_name" transform:"uppercase"`
-	Laboratory       *string                        `json:"laboratory" transform:"uppercase"`
-	Lot              *string                        `json:"lot" transform:"uppercase"`
-	ApplicationDate  date.Date                      `json:"application_date"`
-	NextDoseDate     *date.Date                     `json:"next_dose_date"`
-	AdministeredDose *string                        `json:"administered_dose" transform:"uppercase"`
-	Notes            *string                        `json:"notes" transform:"uppercase"`
+	PetID             uuid.UUID                      `json:"pet_id"`
+	ConsultationID    *uuid.UUID                     `json:"consultation_id"`
+	VeterinarianID    *uuid.UUID                     `json:"veterinarian_id"`
+	Type              models.PreventiveTreatmentType `json:"type"`
+	ProductID         *uuid.UUID                     `json:"product_id"`
+	BiologicalName    *string                        `json:"biological_name" transform:"uppercase"`
+	Laboratory        *string                        `json:"laboratory" transform:"uppercase"`
+	Lot               *string                        `json:"lot" transform:"uppercase"`
+	ApplicationDate   date.Date                      `json:"application_date"`
+	LotExpirationDate *date.Date                     `json:"lot_expiration_date"`
+	NextDoseDate      *date.Date                     `json:"next_dose_date"`
+	AdministeredDose  *string                        `json:"administered_dose" transform:"uppercase"`
+	Notes             *string                        `json:"notes" transform:"uppercase"`
 }
 
 func (f *StoreRequest) Rules() validation.Rules {
@@ -64,16 +67,39 @@ func (f *StoreRequest) Rules() validation.Rules {
 				models.PreventiveTreatmentOtro,
 			).Message(mensajes.TipoTratamientoInvalido),
 		).Invalid(mensajes.TipoTratamientoInvalido).Label("tipo"),
+		rule.Field(&f.ProductID,
+			model.Exists[models.Product]().
+				Where("is_active", true).
+				Message(mensajes.ProductoInactivo),
+		).Invalid(mensajes.ProductoInvalido).Label("producto"),
 		rule.Field(&f.BiologicalName,
-			rule.Required.Message(mensajes.Requerido),
+			rule.When(f.ProductID == nil,
+				rule.Required.Message(mensajes.Requerido),
+			),
 			rule.Max(255).Message(mensajes.Maximo),
 		).Label("nombre del biológico"),
-		rule.Field(&f.Laboratory, rule.Max(255).Message(mensajes.Maximo)).Label("laboratorio"),
-		rule.Field(&f.Lot, rule.Max(255).Message(mensajes.Maximo)).Label("lote"),
+		rule.Field(&f.Laboratory,
+			rule.When(f.Type == models.PreventiveTreatmentVacuna,
+				rule.Required.Message(mensajes.VacunaLaboratorioRequerido),
+			),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("laboratorio"),
+		rule.Field(&f.Lot,
+			rule.When(f.Type == models.PreventiveTreatmentVacuna,
+				rule.Required.Message(mensajes.VacunaLoteRequerido),
+			),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("lote"),
 		rule.Field(&f.ApplicationDate,
 			rule.Required.Message(mensajes.Requerido),
 			rule.Date.Message(mensajes.FechaAplicacionInvalida),
 		).Invalid(mensajes.FechaAplicacionInvalida).Label("fecha de aplicación"),
+		rule.Field(&f.LotExpirationDate,
+			rule.When(
+				!f.ApplicationDate.IsZero(),
+				rule.AfterOrEqual(&f.ApplicationDate).Message(mensajes.LoteVencimientoMenor),
+			),
+		).Invalid(mensajes.FechaVencimientoInvalida).Label("vencimiento del lote"),
 		rule.Field(&f.NextDoseDate,
 			rule.When(
 				!f.ApplicationDate.IsZero(),
@@ -86,24 +112,27 @@ func (f *StoreRequest) Rules() validation.Rules {
 }
 
 type preventiveTreatmentResponse struct {
-	ID               uuid.UUID                      `json:"id"`
-	PetID            uuid.UUID                      `json:"pet_id"`
-	PetName          string                         `json:"pet_name"`
-	OwnerID          uuid.UUID                      `json:"owner_id"`
-	OwnerName        string                         `json:"owner_name"`
-	ConsultationID   *uuid.UUID                     `json:"consultation_id"`
-	VeterinarianID   uuid.UUID                      `json:"veterinarian_id"`
-	VeterinarianName string                         `json:"veterinarian_name"`
-	Type             models.PreventiveTreatmentType `json:"type"`
-	BiologicalName   string                         `json:"biological_name"`
-	Laboratory       *string                        `json:"laboratory"`
-	Lot              *string                        `json:"lot"`
-	ApplicationDate  date.Date                      `json:"application_date"`
-	NextDoseDate     *date.Date                     `json:"next_dose_date"`
-	AdministeredDose *string                        `json:"administered_dose"`
-	Notes            *string                        `json:"notes"`
-	CreatedAt        time.Time                      `json:"created_at"`
-	UpdatedAt        time.Time                      `json:"updated_at"`
+	ID                uuid.UUID                      `json:"id"`
+	PetID             uuid.UUID                      `json:"pet_id"`
+	PetName           string                         `json:"pet_name"`
+	OwnerID           uuid.UUID                      `json:"owner_id"`
+	OwnerName         string                         `json:"owner_name"`
+	ConsultationID    *uuid.UUID                     `json:"consultation_id"`
+	VeterinarianID    uuid.UUID                      `json:"veterinarian_id"`
+	VeterinarianName  string                         `json:"veterinarian_name"`
+	ProductID         *uuid.UUID                     `json:"product_id"`
+	ProductName       string                         `json:"product_name"`
+	Type              models.PreventiveTreatmentType `json:"type"`
+	BiologicalName    string                         `json:"biological_name"`
+	Laboratory        *string                        `json:"laboratory"`
+	Lot               *string                        `json:"lot"`
+	LotExpirationDate *date.Date                     `json:"lot_expiration_date"`
+	ApplicationDate   date.Date                      `json:"application_date"`
+	NextDoseDate      *date.Date                     `json:"next_dose_date"`
+	AdministeredDose  *string                        `json:"administered_dose"`
+	Notes             *string                        `json:"notes"`
+	CreatedAt         time.Time                      `json:"created_at"`
+	UpdatedAt         time.Time                      `json:"updated_at"`
 }
 
 func toResponse(r *web.Request, treatment models.PreventiveTreatment) preventiveTreatmentResponse {
@@ -125,25 +154,33 @@ func toResponse(r *web.Request, treatment models.PreventiveTreatment) preventive
 		veterinarianName = treatment.Veterinarian.User.Name
 	}
 
+	productName := ""
+	if treatment.Product != nil {
+		productName = treatment.Product.Name
+	}
+
 	return preventiveTreatmentResponse{
-		ID:               treatment.ID,
-		PetID:            treatment.PetID,
-		PetName:          petName,
-		OwnerID:          ownerID,
-		OwnerName:        ownerName,
-		ConsultationID:   treatment.ConsultationID,
-		VeterinarianID:   treatment.VeterinarianID,
-		VeterinarianName: veterinarianName,
-		Type:             treatment.Type,
-		BiologicalName:   treatment.BiologicalName,
-		Laboratory:       treatment.Laboratory,
-		Lot:              treatment.Lot,
-		ApplicationDate:  treatment.ApplicationDate,
-		NextDoseDate:     treatment.NextDoseDate,
-		AdministeredDose: treatment.AdministeredDose,
-		Notes:            treatment.Notes,
-		CreatedAt:        treatment.CreatedAt.In(location),
-		UpdatedAt:        treatment.UpdatedAt.In(location),
+		ID:                treatment.ID,
+		PetID:             treatment.PetID,
+		PetName:           petName,
+		OwnerID:           ownerID,
+		OwnerName:         ownerName,
+		ConsultationID:    treatment.ConsultationID,
+		VeterinarianID:    treatment.VeterinarianID,
+		VeterinarianName:  veterinarianName,
+		ProductID:         treatment.ProductID,
+		ProductName:       productName,
+		Type:              treatment.Type,
+		BiologicalName:    treatment.BiologicalName,
+		Laboratory:        treatment.Laboratory,
+		Lot:               treatment.Lot,
+		LotExpirationDate: treatment.LotExpirationDate,
+		ApplicationDate:   treatment.ApplicationDate,
+		NextDoseDate:      treatment.NextDoseDate,
+		AdministeredDose:  treatment.AdministeredDose,
+		Notes:             treatment.Notes,
+		CreatedAt:         treatment.CreatedAt.In(location),
+		UpdatedAt:         treatment.UpdatedAt.In(location),
 	}
 }
 
@@ -161,7 +198,7 @@ func Index(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	query := model.Query[models.PreventiveTreatment]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation")
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation", "product")
 
 	if user.IsPropietario() {
 		owner, err := actions.OwnerForUser(r, user)
@@ -234,7 +271,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	treatment, err := model.Query[models.PreventiveTreatment]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation").
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation", "product").
 		FromRoute(r, "preventiveTreatment")
 	if err != nil {
 		return web.Fail(err)
@@ -249,6 +286,7 @@ func Show(r *web.Request) *web.Response {
 
 // Store registra una vacuna o desparasitacion
 // La consulta es opcional pero si llega tiene que ser de la misma mascota
+// Con product_id se descuenta una dosis del inventario dentro de una transaccion
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreRequest]()
 	if err != nil {
@@ -284,20 +322,40 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 
-	treatment := models.PreventiveTreatment{
-		PetID:            pet.ID,
-		ConsultationID:   form.ConsultationID,
-		VeterinarianID:   veterinarian.ID,
-		Type:             form.Type,
-		BiologicalName:   form.BiologicalName,
-		Laboratory:       form.Laboratory,
-		Lot:              form.Lot,
-		ApplicationDate:  form.ApplicationDate,
-		NextDoseDate:     form.NextDoseDate,
-		AdministeredDose: form.AdministeredDose,
-		Notes:            form.Notes,
+	input := actions.PreventiveTreatmentInput{
+		PetID:             pet.ID,
+		ConsultationID:    form.ConsultationID,
+		VeterinarianID:    veterinarian.ID,
+		Type:              form.Type,
+		BiologicalName:    form.BiologicalName,
+		Laboratory:        form.Laboratory,
+		Lot:               form.Lot,
+		ProductID:         form.ProductID,
+		ApplicationDate:   form.ApplicationDate,
+		LotExpirationDate: form.LotExpirationDate,
+		NextDoseDate:      form.NextDoseDate,
+		AdministeredDose:  form.AdministeredDose,
+		Notes:             form.Notes,
 	}
-	if err := model.Create(r, &treatment); err != nil {
+
+	treatment, err := actions.RegisterPreventiveTreatment(r, input)
+	if err != nil {
+		switch {
+		case errors.Is(err, actions.ErrPreventiveVacunaLot):
+			return web.Invalid("lot", mensajes.VacunaLoteRequerido)
+		case errors.Is(err, actions.ErrPreventiveBiologicalName):
+			return web.Invalid("biological_name", mensajes.Requerido)
+		case errors.Is(err, actions.ErrPreventiveLotExpiration):
+			return web.Invalid("lot_expiration_date", mensajes.LoteVencimientoMenor)
+		case errors.Is(err, actions.ErrPreventiveProductInactive):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.ProductoInactivo)
+		}
+
+		var stockErr actions.InsufficientPreventiveStockError
+		if errors.As(err, &stockErr) {
+			return web.Abortf(http.StatusConflict, "%s %s", mensajes.StockInsuficiente, stockErr.ProductName)
+		}
+
 		return web.Fail(err)
 	}
 
@@ -342,7 +400,7 @@ func resolveVeterinarian(ctx context.Context, user *models.User, sent *uuid.UUID
 		if err != nil {
 			return nil, web.Fail(err)
 		}
-		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.Active) {
+		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.IsActive) {
 			return nil, web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
 		}
 		return &veterinarian, nil
@@ -370,7 +428,7 @@ func parseFilterDate(value, message string) (*date.Date, *web.Response) {
 
 func loadTreatment(ctx context.Context, id uuid.UUID) (models.PreventiveTreatment, error) {
 	return model.Query[models.PreventiveTreatment]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation").
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "consultation", "product").
 		WhereEq("id", id).
 		First(ctx)
 }

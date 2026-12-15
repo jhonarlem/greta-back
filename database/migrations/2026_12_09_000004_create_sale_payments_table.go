@@ -10,7 +10,7 @@ import (
 func createSalePaymentsTable(ctx context.Context) error {
 	return schema.Create(ctx, "sale_payments", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
-		table.ForeignUUID("sale_id").References("sales").CascadeOnDelete()
+		table.ForeignUUID("sale_id").References("sales").RestrictOnDelete()
 		table.Enum("method", "efectivo", "transferencia", "tarjeta", "nequi", "daviplata", "otro")
 		table.BigInteger("amount")
 		table.BigInteger("received").Nullable()

@@ -15,6 +15,7 @@ import (
 // La anulación de una venta directa devuelve el stock
 func TestVoidingDirectSalesRestoresStock(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -23,7 +24,7 @@ func TestVoidingDirectSalesRestoresStock(t *testing.T) {
 		PostJSON("/api/v1/sales", directSalePayload(party.ID.String(), product.ID.String(), 2, cashPayment(40000, 40000))).
 		AssertCreated()
 
-	sale, err := model.Query[models.Sale]().WhereEq("consecutive_number", "FACT-0001").First(client.Context())
+	sale, err := model.Query[models.Sale]().WhereEq("consecutive_number", "POS-0001").First(client.Context())
 	if err != nil {
 		t.Fatalf("no se encontró la venta: %v", err)
 	}
@@ -55,6 +56,7 @@ func TestVoidingDirectSalesRestoresStock(t *testing.T) {
 // La anulación de una venta de consulta no toca el stock clínico
 func TestVoidingConsultationSalesKeepsStock(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
@@ -64,7 +66,7 @@ func TestVoidingConsultationSalesKeepsStock(t *testing.T) {
 		PostJSON("/api/v1/sales", consultationSalePayload(consultation.ID.String(), cashPayment(30000, 30000))).
 		AssertCreated()
 
-	sale, err := model.Query[models.Sale]().WhereEq("consecutive_number", "FACT-0001").First(client.Context())
+	sale, err := model.Query[models.Sale]().WhereEq("consecutive_number", "POS-0001").First(client.Context())
 	if err != nil {
 		t.Fatalf("no se encontró la venta: %v", err)
 	}
@@ -85,6 +87,7 @@ func TestVoidingConsultationSalesKeepsStock(t *testing.T) {
 // El veterinario no puede anular
 func TestVetsCannotVoidSales(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	user, vetToken, _ := vetWithProfile(t, client)
 	sale := client.Create(factories.Sale.For("issued_by_user", *user))
 
@@ -97,6 +100,7 @@ func TestVetsCannotVoidSales(t *testing.T) {
 // El propietario no puede anular
 func TestOwnersCannotVoidSales(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, token, party := ownerUser(t, client)
 	sale := client.Create(factories.Sale.For("owner", party))
 
@@ -109,6 +113,7 @@ func TestOwnersCannotVoidSales(t *testing.T) {
 // El motivo es obligatorio
 func TestVoidingSalesRequiresAReason(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	token := adminToken(t, client)
 	sale := client.Create(factories.Sale)
 
@@ -121,6 +126,7 @@ func TestVoidingSalesRequiresAReason(t *testing.T) {
 // Sin token no se puede anular
 func TestVoidingSalesRequiresAuthentication(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	sale := client.Create(factories.Sale)
 
 	client.PostJSON("/api/v1/sales/"+sale.ID.String()+"/void", map[string]any{"reason": "prueba"}).

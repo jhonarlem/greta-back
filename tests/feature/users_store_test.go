@@ -43,14 +43,14 @@ func TestAdminsCanCreateUsers(t *testing.T) {
 		AssertJSONPath("data.name", "USUARIO NUEVO").
 		AssertJSONPath("data.email", "nuevo@greta.com").
 		AssertJSONPath("data.role", "veterinario").
-		AssertJSONPath("data.active", true).
+		AssertJSONPath("data.is_active", true).
 		AssertJSONMissingPath("data.password")
 
 	client.AssertDatabaseHas("users", db.Values{
-		"name":   "USUARIO NUEVO",
-		"email":  "nuevo@greta.com",
-		"role":   "veterinario",
-		"active": true,
+		"name":      "USUARIO NUEVO",
+		"email":     "nuevo@greta.com",
+		"role":      "veterinario",
+		"is_active": true,
 	})
 	client.AssertDatabaseMissing("users", db.Values{"password": password})
 }
@@ -68,10 +68,10 @@ func TestAdminsCanCreateInactiveUsers(t *testing.T) {
 			"password":              password,
 			"password_confirmation": password,
 			"role":                  "propietario",
-			"active":                false,
+			"is_active":             false,
 		}).
 		AssertCreated().
-		AssertJSONPath("data.active", false)
+		AssertJSONPath("data.is_active", false)
 }
 
 // Un booleano mal formado tambien debe responder en español
@@ -87,10 +87,10 @@ func TestUsersStoreRejectsInvalidActiveBoolean(t *testing.T) {
 			"password":              password,
 			"password_confirmation": password,
 			"role":                  "propietario",
-			"active":                "si",
+			"is_active":             "si",
 		}).
 		AssertUnprocessable().
-		AssertJSONPath("errors.active.0", "El campo activo debe ser verdadero o falso")
+		AssertJSONPath("errors.is_active.0", "El campo activo debe ser verdadero o falso")
 }
 
 // El correo no se puede repetir

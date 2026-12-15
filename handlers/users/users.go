@@ -1,6 +1,7 @@
 package users
 
 import (
+	"context"
 	"net/http"
 
 	"go.laravel.com/db"
@@ -21,7 +22,7 @@ type StoreRequest struct {
 	Password             string      `json:"password"`
 	PasswordConfirmation string      `json:"password_confirmation"`
 	Role                 models.Role `json:"role"`
-	Active               *bool       `json:"active"`
+	IsActive             *bool       `json:"is_active"`
 }
 
 func (f *StoreRequest) Rules() validation.Rules {
@@ -46,15 +47,15 @@ func (f *StoreRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
 		).Label("rol"),
-		rule.Field(&f.Active).Invalid(mensajes.BooleanoInvalido).Label("activo"),
+		rule.Field(&f.IsActive).Invalid(mensajes.BooleanoInvalido).Label("activo"),
 	)
 }
 
 type UpdateRequest struct {
-	Name   validation.Sometimes[string]      `json:"name" transform:"uppercase"`
-	Email  validation.Sometimes[string]      `json:"email" transform:"lowercase"`
-	Role   validation.Sometimes[models.Role] `json:"role"`
-	Active validation.Sometimes[bool]        `json:"active"`
+	Name     validation.Sometimes[string]      `json:"name" transform:"uppercase"`
+	Email    validation.Sometimes[string]      `json:"email" transform:"lowercase"`
+	Role     validation.Sometimes[models.Role] `json:"role"`
+	IsActive validation.Sometimes[bool]        `json:"is_active"`
 
 	user *models.User
 }
@@ -77,7 +78,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
 		).Label("rol"),
-		rule.Field(&f.Active).Invalid(mensajes.BooleanoInvalido).Label("activo"),
+		rule.Field(&f.IsActive).Invalid(mensajes.BooleanoInvalido).Label("activo"),
 	)
 }
 
@@ -120,10 +121,10 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	err = model.Update(r, &user, db.Values{
-		"name":   form.Name,
-		"email":  form.Email,
-		"role":   form.Role,
-		"active": form.Active,
+		"name":      form.Name,
+		"email":     form.Email,
+		"role":      form.Role,
+		"is_active": form.IsActive,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -138,6 +139,7 @@ func Update(r *web.Request) *web.Response {
 
 // Destroy desactiva el usuario en vez de borrarlo
 // No se borra fisicamente porque puede tener historial clinico o recibos
+// Tambien revoca sus tokens para que no pueda volver a entrar
 // Tampoco dejamos que un admin se desactive a si mismo
 func Destroy(r *web.Request) *web.Response {
 	user, err := model.FromRoute[models.User](r, "user")
@@ -150,7 +152,18 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Abortf(http.StatusConflict, "No puedes desactivar tu propio usuario")
 	}
 
-	if err := model.Update(r, &user, db.Values{"active": false}); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Update(ctx, &user, db.Values{"is_active": false}); err != nil {
+			return err
+		}
+
+		_, err := db.Exec(ctx,
+			"update api_tokens set revoked_at = now() where user_id = ? and revoked_at is null",
+			user.ID,
+		)
+		return err
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -171,8 +184,8 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	active := true
-	if form.Active != nil {
-		active = *form.Active
+	if form.IsActive != nil {
+		active = *form.IsActive
 	}
 
 	user := models.User{
@@ -180,7 +193,7 @@ func Store(r *web.Request) *web.Response {
 		Email:    form.Email,
 		Password: hashed,
 		Role:     form.Role,
-		Active:   active,
+		IsActive: active,
 	}
 	if err := model.Create(r, &user); err != nil {
 		if db.IsUniqueViolation(err) {
