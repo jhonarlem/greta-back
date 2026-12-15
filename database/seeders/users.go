@@ -13,18 +13,18 @@ import (
 // Estos usuarios son solo para probar a mano los roles del sistema
 // Todos usan la clave password y se pueden volver a sembrar sin duplicarse
 type seedUser struct {
-	Name   string
-	Email  string
-	Role   models.Role
-	Active bool
+	Name     string
+	Email    string
+	Role     models.Role
+	IsActive bool
 }
 
 func users(ctx context.Context) error {
 	seed := []seedUser{
-		{Name: "ADMINISTRADOR", Email: "admin@greta.com", Role: models.RoleAdmin, Active: true},
-		{Name: "VETERINARIO", Email: "veterinario@greta.com", Role: models.RoleVeterinario, Active: true},
-		{Name: "PROPIETARIO", Email: "propietario@greta.com", Role: models.RolePropietario, Active: true},
-		{Name: "PROPIETARIO INACTIVO", Email: "propietario.inactivo@greta.com", Role: models.RolePropietario, Active: false},
+		{Name: "ADMINISTRADOR", Email: "admin@greta.com", Role: models.RoleAdmin, IsActive: true},
+		{Name: "VETERINARIO", Email: "veterinario@greta.com", Role: models.RoleVeterinario, IsActive: true},
+		{Name: "PROPIETARIO", Email: "propietario@greta.com", Role: models.RolePropietario, IsActive: true},
+		{Name: "PROPIETARIO INACTIVO", Email: "propietario.inactivo@greta.com", Role: models.RolePropietario, IsActive: false},
 	}
 
 	for _, user := range seed {
@@ -34,10 +34,10 @@ func users(ctx context.Context) error {
 		}
 
 		modelUser, created, err := model.FirstOrCreate[models.User](ctx, db.Values{"email": user.Email}, db.Values{
-			"name":     user.Name,
-			"password": password,
-			"role":     user.Role,
-			"active":   user.Active,
+			"name":      user.Name,
+			"password":  password,
+			"role":      user.Role,
+			"is_active": user.IsActive,
 		})
 		if err != nil {
 			return err

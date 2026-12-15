@@ -69,17 +69,18 @@ func DiscountRate(gross, discount int64) numeric.Decimal {
 	return numeric.MustParse(fmt.Sprintf("%.2f", rate))
 }
 
-// Consecutive arma el numero de la venta con cuatro digitos
-func Consecutive(number int) string {
-	return fmt.Sprintf("FACT-%04d", number)
+// Consecutive arma el numero de la venta con el prefijo de la configuracion
+// El POS usa pos_prefix y las electronicas usan electronic_prefix
+func Consecutive(prefix string, number int) string {
+	return fmt.Sprintf("%s-%04d", prefix, number)
 }
 
-// ReturnConsecutive arma el numero de la devolucion con cuatro digitos
-func ReturnConsecutive(number int) string {
-	return fmt.Sprintf("DEV-%04d", number)
+// ReturnConsecutive arma el numero de la devolucion con el prefijo configurado
+func ReturnConsecutive(prefix string, number int) string {
+	return fmt.Sprintf("%s-%04d", prefix, number)
 }
 
-// CreditNoteReference arma el codigo unico que se envia a Factus
+// CreditNoteReference arma el codigo unico de la nota credito electronica
 func CreditNoteReference(id uuid.UUID) string {
 	value := strings.ReplaceAll(id.String(), "-", "")
 	if len(value) > 12 {

@@ -4,8 +4,10 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 
 	"app/database/factories"
+	"app/models"
 	"app/tests"
 )
 
@@ -268,4 +270,97 @@ func TestPreventiveTreatmentsStoreRequiresAuthentication(t *testing.T) {
 	client.PostJSON("/api/v1/preventive-treatments", map[string]any{}).
 		AssertUnauthorized().
 		AssertJSONPath("message", "No autenticado")
+}
+
+// Con product_id el biológico toma el nombre del producto y se descuenta una dosis
+func TestPreventiveTreatmentsWithAProductDecrementStock(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+	product := saleProduct(t, client, 5, 30000, models.TaxExento, 0)
+
+	payload := preventiveTreatmentPayload(pet.ID.String())
+	payload["product_id"] = product.ID.String()
+	delete(payload, "biological_name")
+
+	client.WithToken(token).
+		PostJSON("/api/v1/preventive-treatments", payload).
+		AssertCreated().
+		AssertJSONPath("data.product_id", product.ID.String()).
+		AssertJSONPath("data.product_name", product.Name).
+		AssertJSONPath("data.biological_name", product.Name)
+
+	client.AssertDatabaseHas("preventive_treatments", db.Values{
+		"pet_id":     pet.ID,
+		"product_id": product.ID,
+	})
+	client.AssertDatabaseHas("products", db.Values{
+		"id":            product.ID,
+		"current_stock": numeric.FromInt(4),
+	})
+}
+
+// Una vacuna registrada a mano en el carné no toca el inventario
+func TestPreventiveTreatmentsWithoutAProductKeepTheStock(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+	product := saleProduct(t, client, 5, 30000, models.TaxExento, 0)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/preventive-treatments", preventiveTreatmentPayload(pet.ID.String())).
+		AssertCreated()
+
+	client.AssertDatabaseHas("products", db.Values{
+		"id":            product.ID,
+		"current_stock": numeric.FromInt(5),
+	})
+}
+
+// Una vacuna exige lote y laboratorio
+func TestPreventiveTreatmentsRequireLotAndLaboratoryForVaccines(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+
+	payload := preventiveTreatmentPayload(pet.ID.String())
+	delete(payload, "lot")
+	delete(payload, "laboratory")
+
+	client.WithToken(token).
+		PostJSON("/api/v1/preventive-treatments", payload).
+		AssertUnprocessable()
+}
+
+// El vencimiento del lote no puede ser anterior a la aplicacion
+func TestPreventiveTreatmentsRejectAnExpiredLotDate(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+
+	payload := preventiveTreatmentPayload(pet.ID.String())
+	payload["lot_expiration_date"] = "2026-11-30"
+
+	client.WithToken(token).
+		PostJSON("/api/v1/preventive-treatments", payload).
+		AssertUnprocessable().
+		AssertJSONPath("message", "El vencimiento del lote no puede ser anterior a la fecha de aplicación")
+}
+
+// Un producto inactivo no se puede usar como biológico
+func TestPreventiveTreatmentsRejectInactiveProducts(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+	product := client.Create(factories.Product, func(p *models.Product) {
+		p.IsActive = false
+	})
+
+	payload := preventiveTreatmentPayload(pet.ID.String())
+	payload["product_id"] = product.ID.String()
+
+	client.WithToken(token).
+		PostJSON("/api/v1/preventive-treatments", payload).
+		AssertUnprocessable().
+		AssertJSONPath("message", "El producto no existe o no está activo")
 }

@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
 	"app/database/factories"
@@ -334,4 +335,75 @@ func TestConsultationsStoreRequiresAuthentication(t *testing.T) {
 	client.PostJSON("/api/v1/consultations", map[string]any{}).
 		AssertUnauthorized().
 		AssertJSONPath("message", "No autenticado")
+}
+
+// La consulta puede registrar preventivos sin doble digitacion
+func TestConsultationsCanRegisterPreventiveTreatments(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+	product := saleProduct(t, client, 5, 30000, models.TaxExento, 0)
+
+	payload := consultationPayload(pet.ID.String())
+	payload["preventive_treatments"] = []any{
+		map[string]any{
+			"type":           "vacuna",
+			"product_id":     product.ID.String(),
+			"lot":            "rab-2026-01",
+			"laboratory":     "msd",
+			"next_dose_date": "2027-12-15",
+		},
+		map[string]any{
+			"type":             "desparasitacion",
+			"biological_name":  "milbemax",
+			"application_date": "2026-12-14",
+		},
+	}
+
+	client.WithToken(token).
+		PostJSON("/api/v1/consultations", payload).
+		AssertCreated().
+		AssertJSONCount("data.preventive_treatments", 2).
+		AssertJSONPath("data.preventive_treatments.0.product_name", product.Name).
+		AssertJSONPath("data.preventive_treatments.0.biological_name", product.Name).
+		AssertJSONPath("data.preventive_treatments.0.application_date", "2026-12-15").
+		AssertJSONPath("data.preventive_treatments.1.biological_name", "MILBEMAX")
+
+	client.AssertDatabaseCount("preventive_treatments", 2)
+	consultation, err := model.Query[models.Consultation]().
+		WhereEq("pet_id", pet.ID).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("no se encontró la consulta: %v", err)
+	}
+	client.AssertDatabaseHas("preventive_treatments", db.Values{
+		"pet_id":           pet.ID,
+		"consultation_id":  consultation.ID,
+		"biological_name":  product.Name,
+		"lot":              "RAB-2026-01",
+		"application_date": "2026-12-15",
+	})
+	client.AssertDatabaseHas("products", db.Values{
+		"id":            product.ID,
+		"current_stock": numeric.FromInt(4),
+	})
+}
+
+// Una vacuna en la consulta tambien exige lote y laboratorio
+func TestConsultationsRejectVaccinesWithoutLot(t *testing.T) {
+	client := tests.New(t)
+	_, token, _ := vetWithProfile(t, client)
+	pet := client.Create(factories.Pet)
+
+	payload := consultationPayload(pet.ID.String())
+	payload["preventive_treatments"] = []any{
+		map[string]any{
+			"type":            "vacuna",
+			"biological_name": "vacuna antirrabica",
+		},
+	}
+
+	client.WithToken(token).
+		PostJSON("/api/v1/consultations", payload).
+		AssertUnprocessable()
 }

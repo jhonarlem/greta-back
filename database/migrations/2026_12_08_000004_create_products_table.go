@@ -31,7 +31,7 @@ func createProductsTable(ctx context.Context) error {
 		table.Enum("unit", "unidad", "caja", "frasco", "bolsa", "kilo", "litro", "dosis", "sesion")
 		table.BigInteger("purchase_price").Nullable()
 		table.BigInteger("sale_price").Nullable()
-		table.Enum("tax_type", "exento", "gravado").Default("exento")
+		table.Enum("tax_type", "exento", "excluido", "gravado").Default("exento")
 		table.Integer("tax_rate").Default(0)
 		table.Boolean("track_stock").Default(false)
 		table.Decimal("current_stock", 10, 2).Default(0)

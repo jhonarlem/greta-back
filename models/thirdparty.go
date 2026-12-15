@@ -18,6 +18,10 @@ const (
 // ThirdParty es la identidad fiscal de un propietario proveedor o empleado
 // Los booleanos permiten que una misma persona tenga varios roles sin duplicar el documento
 // UserID es opcional porque un tercero puede no tener acceso al portal
+// ThirdParty es la identidad fiscal de un propietario proveedor o empleado
+// Los booleanos permiten que una misma persona tenga varios roles sin duplicar el documento
+// UserID es opcional porque un tercero puede no tener acceso al portal
+// Los campos fiscales construyen el customer de Factus v2 y traen defaults practicos
 type ThirdParty struct {
 	ID                     uuid.UUID    `json:"id"`
 	UserID                 *uuid.UUID   `json:"user_id"`
@@ -34,9 +38,9 @@ type ThirdParty struct {
 	Cellphone              string       `json:"cellphone"`
 	MunicipalityID         uuid.UUID    `json:"municipality_id"`
 	Street                 string       `json:"street"`
-	OrganizationType       *string      `json:"organization_type"`
-	Tribute                *string      `json:"tribute"`
-	FiscalResponsibilities *string      `json:"fiscal_responsibilities"`
+	OrganizationType       string       `json:"organization_type" db:",default"`
+	Tribute                string       `json:"tribute" db:",default"`
+	FiscalResponsibilities string       `json:"fiscal_responsibilities" db:",default"`
 	CreatedAt              time.Time    `json:"created_at"`
 	UpdatedAt              time.Time    `json:"updated_at"`
 

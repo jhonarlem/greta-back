@@ -133,7 +133,22 @@ func TestExemptProductsMustHaveZeroTax(t *testing.T) {
 	client.WithToken(token).
 		PostJSON("/api/v1/products", payload).
 		AssertUnprocessable().
-		AssertJSONPath("message", "Un producto exento debe tener IVA 0")
+		AssertJSONPath("message", "Un producto exento o excluido debe tener IVA 0")
+}
+
+// Un producto excluido se registra con IVA 0 para medicamentos veterinarios
+func TestExcludedProductsAreAcceptedWithZeroTax(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	payload := productPayload("med-001")
+	payload["tax_type"] = "excluido"
+	payload["tax_rate"] = 0
+
+	client.WithToken(token).
+		PostJSON("/api/v1/products", payload).
+		AssertCreated().
+		AssertJSONPath("data.tax_type", "excluido").
+		AssertJSONPath("data.tax_rate", 0)
 }
 
 // La tarifa de IVA no puede pasar de 100

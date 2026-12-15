@@ -25,9 +25,9 @@ type seedThirdParty struct {
 	Cellphone              string
 	MunicipalityID         uuid.UUID
 	Street                 string
-	OrganizationType       *string
-	Tribute                *string
-	FiscalResponsibilities *string
+	OrganizationType       string
+	Tribute                string
+	FiscalResponsibilities string
 }
 
 // thirdParties deja cuatro terceros de ejemplo: propietario proveedor empleado y consumidor final
@@ -64,24 +64,13 @@ func thirdParties(ctx context.Context) error {
 
 	nitCompany := "DISTRIBUIDORA SUR SAS"
 	nitEmail := "compras@distribuidorasur.com"
-	nitOrganization := "PERSONA JURIDICA"
-	nitTribute := "RESPONSABLE DE IVA"
-	nitFiscal := "RESPONSABLE DE IVA"
 	dv := 5
 
 	juanEmail := "juan.perez@example.com"
-	juanOrganization := "PERSONA NATURAL"
-	juanTribute := "NO RESPONSABLE"
-	juanFiscal := "NINGUNA"
 
 	mariaEmail := "maria.gomez@example.com"
-	mariaOrganization := "PERSONA NATURAL"
-	mariaTribute := "NO RESPONSABLE"
-	mariaFiscal := "NINGUNA"
 
 	consumidorEmail := "notiene@notiene.com"
-	consumidorOrganization := "PERSONA NATURAL"
-	consumidorTribute := "NO APLICA"
 
 	seed := []seedThirdParty{
 		{
@@ -94,9 +83,9 @@ func thirdParties(ctx context.Context) error {
 			Cellphone:              "3001234567",
 			MunicipalityID:         municipality.ID,
 			Street:                 "CALLE 10 # 5-20",
-			OrganizationType:       &juanOrganization,
-			Tribute:                &juanTribute,
-			FiscalResponsibilities: &juanFiscal,
+			OrganizationType:       "PERSONA NATURAL",
+			Tribute:                "NO RESPONSABLE",
+			FiscalResponsibilities: "R-99-PN",
 		},
 		{
 			IsSupplier:             true,
@@ -109,9 +98,9 @@ func thirdParties(ctx context.Context) error {
 			Cellphone:              "6011234567",
 			MunicipalityID:         municipality.ID,
 			Street:                 "CARRERA 45 # 12-30",
-			OrganizationType:       &nitOrganization,
-			Tribute:                &nitTribute,
-			FiscalResponsibilities: &nitFiscal,
+			OrganizationType:       "PERSONA JURIDICA",
+			Tribute:                "RESPONSABLE DE IVA",
+			FiscalResponsibilities: "R-99-PJ",
 		},
 		{
 			IsEmployee:             true,
@@ -122,21 +111,22 @@ func thirdParties(ctx context.Context) error {
 			Cellphone:              "3009876543",
 			MunicipalityID:         municipality.ID,
 			Street:                 "CARRERA 8 # 3-15",
-			OrganizationType:       &mariaOrganization,
-			Tribute:                &mariaTribute,
-			FiscalResponsibilities: &mariaFiscal,
+			OrganizationType:       "PERSONA NATURAL",
+			Tribute:                "NO RESPONSABLE",
+			FiscalResponsibilities: "R-99-PN",
 		},
 		{
-			IsOwner:          true,
-			DocumentType:     models.DocumentCC,
-			DocumentNumber:   "222222222222",
-			Name:             "CONSUMIDOR FINAL",
-			Email:            &consumidorEmail,
-			Cellphone:        "0000000000",
-			MunicipalityID:   consumidorMunicipality.ID,
-			Street:           "SIN DIRECCION",
-			OrganizationType: &consumidorOrganization,
-			Tribute:          &consumidorTribute,
+			IsOwner:                true,
+			DocumentType:           models.DocumentCC,
+			DocumentNumber:         "222222222222",
+			Name:                   "CONSUMIDOR FINAL",
+			Email:                  &consumidorEmail,
+			Cellphone:              "0000000000",
+			MunicipalityID:         consumidorMunicipality.ID,
+			Street:                 "SIN DIRECCION",
+			OrganizationType:       "PERSONA NATURAL",
+			Tribute:                "NO APLICA",
+			FiscalResponsibilities: "R-99-PN",
 		},
 	}
 

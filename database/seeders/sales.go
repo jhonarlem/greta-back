@@ -32,20 +32,18 @@ type seedSalePayment struct {
 }
 
 type seedSale struct {
-	Consecutive string
-	PetName     string
-	ConsultedAt *time.Time
-	Customer    string
-	Items       []seedSaleItem
-	Payments    []seedSalePayment
-	Status      models.SaleStatus
-	VoidReason  string
+	PetName      string
+	ConsultedAt  *time.Time
+	Customer     string
+	IsElectronic bool
+	Items        []seedSaleItem
+	Payments     []seedSalePayment
+	Status       models.SaleStatus
+	VoidReason   string
 }
 
 type seedSaleLine struct {
-	Type         models.SaleItemType
 	ProductID    uuid.UUID
-	SKU          string
 	Description  string
 	Quantity     numeric.Decimal
 	UnitPrice    int64
@@ -59,26 +57,25 @@ type seedSaleLine struct {
 	Total        int64
 }
 
-type seedSaleCustomer struct {
-	Name              *string
-	DocumentType      *models.DocumentType
-	DocumentNumber    *string
-	DV                *int
-	Email             *string
-	Address           *string
-	Phone             *string
-	MunicipalityCode  *string
-	LegalOrganization *string
-	Tribute           *string
-}
-
-// Sales deja diez ventas de ejemplo: tres de consulta y siete de mostrador
-// Se puede correr varias veces porque busca por consecutivo y no repite stock
+// sales deja diez ventas de ejemplo: tres de consulta y siete de mostrador
+// Una de las de mostrador es electronica para probar el modo hibrido de Factus
+// Se puede correr varias veces porque se salta si ya hay ventas sembradas
 func sales(ctx context.Context) error {
+	exists, err := model.Query[models.Sale]().Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
+
 	if err := laravel.CallSeeder(ctx, "consultations"); err != nil {
 		return err
 	}
 	if err := laravel.CallSeeder(ctx, "users"); err != nil {
+		return err
+	}
+	if err := laravel.CallSeeder(ctx, "settings"); err != nil {
 		return err
 	}
 
@@ -126,6 +123,11 @@ func sales(ctx context.Context) error {
 		return err
 	}
 
+	settings, err := model.Query[models.ClinicSetting]().First(ctx)
+	if err != nil {
+		return err
+	}
+
 	pets := map[string]models.Pet{
 		"LUNA":  luna,
 		"MICHI": michi,
@@ -166,7 +168,6 @@ func sales(ctx context.Context) error {
 
 	seed := []seedSale{
 		{
-			Consecutive: "FACT-0001",
 			PetName:     "LUNA",
 			ConsultedAt: preventiveConsultationTime(2026, 11, 5, 14, 30),
 			Payments: []seedSalePayment{
@@ -175,7 +176,6 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0002",
 			PetName:     "MICHI",
 			ConsultedAt: preventiveConsultationTime(2026, 4, 18, 16, 0),
 			Payments: []seedSalePayment{
@@ -184,7 +184,6 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0003",
 			PetName:     "LUNA",
 			ConsultedAt: preventiveConsultationTime(2026, 3, 10, 14, 0),
 			Payments: []seedSalePayment{
@@ -194,8 +193,7 @@ func sales(ctx context.Context) error {
 			VoidReason: "PRUEBA DE ANULACION",
 		},
 		{
-			Consecutive: "FACT-0004",
-			Customer:    "OWNER",
+			Customer: "OWNER",
 			Items: []seedSaleItem{
 				{SKU: "ALIMENTO-ADULTO-15", Quantity: numeric.MustParse("1.00"), Discount: 5000},
 			},
@@ -205,8 +203,7 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0005",
-			Customer:    "OWNER",
+			Customer: "OWNER",
 			Items: []seedSaleItem{
 				{SKU: "ARENA-GATO-10", Quantity: numeric.MustParse("2.00")},
 			},
@@ -216,8 +213,8 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0006",
-			Customer:    "FINAL",
+			Customer:     "FINAL",
+			IsElectronic: true,
 			Items: []seedSaleItem{
 				{SKU: "COLLAR-ANTIPULGAS", Quantity: numeric.MustParse("1.00")},
 			},
@@ -227,8 +224,7 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0007",
-			Customer:    "FINAL",
+			Customer: "FINAL",
 			Items: []seedSaleItem{
 				{SKU: "JUGUETE-MORDEDOR", Quantity: numeric.MustParse("2.00")},
 			},
@@ -239,8 +235,7 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0008",
-			Customer:    "OWNER",
+			Customer: "OWNER",
 			Items: []seedSaleItem{
 				{SKU: "CORREA-ARNES", Quantity: numeric.MustParse("1.00"), Discount: 5000},
 			},
@@ -250,8 +245,7 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0009",
-			Customer:    "FINAL",
+			Customer: "FINAL",
 			Items: []seedSaleItem{
 				{SKU: "SHAMPOO-ANTIPULGAS", Quantity: numeric.MustParse("1.00")},
 			},
@@ -261,8 +255,7 @@ func sales(ctx context.Context) error {
 			Status: models.SalePagado,
 		},
 		{
-			Consecutive: "FACT-0010",
-			Customer:    "OWNER",
+			Customer: "OWNER",
 			Items: []seedSaleItem{
 				{SKU: "CONSULTA-GENERAL", Quantity: numeric.MustParse("1.00")},
 				{SKU: "ALCOHOL-500", Quantity: numeric.MustParse("1.00")},
@@ -279,19 +272,8 @@ func sales(ctx context.Context) error {
 
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		for _, item := range seed {
-			exists, err := model.Query[models.Sale]().
-				WhereEq("consecutive_number", item.Consecutive).
-				Exists(ctx)
-			if err != nil {
-				return err
-			}
-			if exists {
-				continue
-			}
-
 			var lines []seedSaleLine
-			var ownerID *uuid.UUID
-			var customer seedSaleCustomer
+			var party models.ThirdParty
 			var consultationID *uuid.UUID
 			grouped := make(map[uuid.UUID]numeric.Decimal)
 
@@ -306,16 +288,15 @@ func sales(ctx context.Context) error {
 					return err
 				}
 				if consultation.Pet == nil || consultation.Pet.Owner == nil {
-					return fmt.Errorf("la consulta %s no tiene propietario", item.Consecutive)
+					return fmt.Errorf("la venta de consulta no tiene propietario")
 				}
 
-				ownerID = &consultation.Pet.OwnerID
-				customer = saleCustomerFromParty(*consultation.Pet.Owner)
+				party = *consultation.Pet.Owner
 				consultationID = &consultation.ID
 
 				for _, line := range consultation.Products {
 					if line.Product == nil {
-						return fmt.Errorf("la consulta %s tiene una linea sin producto", item.Consecutive)
+						return fmt.Errorf("la linea de la consulta no tiene producto")
 					}
 					saleLine, err := buildSeedSaleLine(*line.Product, line.Quantity, line.UnitPrice, 0, taxResponsible)
 					if err != nil {
@@ -324,12 +305,10 @@ func sales(ctx context.Context) error {
 					lines = append(lines, saleLine)
 				}
 			} else {
-				party := owner
+				party = owner
 				if item.Customer == "FINAL" {
 					party = consumidor
 				}
-				ownerID = &party.ID
-				customer = saleCustomerFromParty(party)
 
 				for _, saleItem := range item.Items {
 					product, ok := productsBySKU[saleItem.SKU]
@@ -346,9 +325,6 @@ func sales(ctx context.Context) error {
 					}
 					lines = append(lines, line)
 
-					if _, ok := grouped[product.ID]; !ok {
-						grouped[product.ID] = numeric.Decimal{}
-					}
 					grouped[product.ID] = grouped[product.ID].Add(saleItem.Quantity)
 				}
 
@@ -368,49 +344,34 @@ func sales(ctx context.Context) error {
 				total += line.Total
 			}
 
-			payments, paymentType, err := buildSeedSalePayments(item.Payments, total)
+			payments, err := buildSeedSalePayments(item.Payments, total)
 			if err != nil {
-				return fmt.Errorf("venta %s: %w", item.Consecutive, err)
+				return fmt.Errorf("venta de ejemplo: %w", err)
 			}
 
-			counter, err := model.Query[models.SaleCounter]().
-				WhereEq("id", 1).
-				LockForUpdate().
-				First(ctx)
+			next, err := nextSeedSaleNumber(ctx, item.IsElectronic)
 			if err != nil {
 				return err
 			}
-			next := counter.LastNumber + 1
-			if err := model.Update(ctx, &counter, db.Values{"last_number": next}); err != nil {
-				return err
-			}
-
-			referenceCode := item.Consecutive
+			consecutive := salesupport.Consecutive(saleSeedPrefix(settings, item.IsElectronic), next)
 
 			sale := models.Sale{
-				ConsecutiveNumber:         item.Consecutive,
-				ConsultationID:            consultationID,
-				OwnerID:                   ownerID,
-				CustomerName:              customer.Name,
-				CustomerDocumentType:      customer.DocumentType,
-				CustomerDocumentNumber:    customer.DocumentNumber,
-				CustomerDV:                customer.DV,
-				CustomerEmail:             customer.Email,
-				CustomerAddress:           customer.Address,
-				CustomerPhone:             customer.Phone,
-				CustomerMunicipalityCode:  customer.MunicipalityCode,
-				CustomerLegalOrganization: customer.LegalOrganization,
-				CustomerTribute:           customer.Tribute,
-				IssuedByUserID:            vetUser.ID,
-				Status:                    item.Status,
-				PaymentType:               paymentType,
-				Subtotal:                  subtotal,
-				DiscountTotal:             discountTotal,
-				TaxTotal:                  taxTotal,
-				Total:                     total,
-				ElectronicStatus:          models.ElectronicNoEnviada,
-				ReferenceCode:             &referenceCode,
-				ElectronicAttempts:        0,
+				ConsecutiveNumber: consecutive,
+				ConsultationID:    consultationID,
+				OwnerID:           party.ID,
+				IssuedByUserID:    vetUser.ID,
+				IsElectronic:      item.IsElectronic,
+				ElectronicStatus:  seedElectronicStatus(item.IsElectronic),
+				Status:            item.Status,
+				Subtotal:          subtotal,
+				DiscountTotal:     discountTotal,
+				TaxTotal:          taxTotal,
+				Total:             total,
+				CustomerSnapshot:  seedCustomerSnapshot(party),
+			}
+			if item.IsElectronic {
+				reference := consecutive
+				sale.ReferenceCode = &reference
 			}
 			if item.Status == models.SaleAnulado {
 				sale.VoidedByUserID = &adminUser.ID
@@ -423,13 +384,9 @@ func sales(ctx context.Context) error {
 			}
 
 			for _, line := range lines {
-				productID := line.ProductID
-				sku := line.SKU
 				if err := model.Create(ctx, &models.SaleItem{
 					SaleID:       sale.ID,
-					Type:         line.Type,
-					ProductID:    &productID,
-					SKU:          &sku,
+					ProductID:    line.ProductID,
 					Description:  line.Description,
 					Quantity:     line.Quantity,
 					UnitPrice:    line.UnitPrice,
@@ -474,18 +431,6 @@ func sales(ctx context.Context) error {
 			}
 		}
 
-		counter, err := model.Query[models.SaleCounter]().
-			WhereEq("id", 1).
-			First(ctx)
-		if err != nil {
-			return err
-		}
-		if counter.LastNumber < len(seed) {
-			if err := model.Update(ctx, &counter, db.Values{"last_number": len(seed)}); err != nil {
-				return err
-			}
-		}
-
 		return nil
 	})
 	if err != nil {
@@ -495,31 +440,63 @@ func sales(ctx context.Context) error {
 	return nil
 }
 
-func saleCustomerFromParty(party models.ThirdParty) seedSaleCustomer {
-	name := party.Name
-	documentType := party.DocumentType
-	documentNumber := party.DocumentNumber
-	phone := party.Cellphone
-	address := party.Street
+// nextSeedSaleNumber pide el consecutivo a la secuencia del modo de la venta
+func nextSeedSaleNumber(ctx context.Context, isElectronic bool) (int, error) {
+	sequence := "pos_sale_consecutive_seq"
+	if isElectronic {
+		sequence = "electronic_sale_consecutive_seq"
+	}
 
-	var municipalityCode *string
+	next, err := db.SelectOne[int64](ctx, "select nextval('"+sequence+"')")
+	if err != nil {
+		return 0, err
+	}
+
+	return int(next), nil
+}
+
+func saleSeedPrefix(settings models.ClinicSetting, isElectronic bool) string {
+	if isElectronic {
+		return settings.ElectronicPrefix
+	}
+
+	return settings.PosPrefix
+}
+
+func seedElectronicStatus(isElectronic bool) models.ElectronicStatus {
+	if isElectronic {
+		return models.ElectronicNoEnviada
+	}
+
+	return models.ElectronicNoAplica
+}
+
+// seedCustomerSnapshot congela los datos del cliente igual que lo hace la API
+func seedCustomerSnapshot(party models.ThirdParty) *db.JSON[map[string]any] {
+	snapshot := map[string]any{
+		"document_type":           string(party.DocumentType),
+		"document_number":         party.DocumentNumber,
+		"name":                    party.Name,
+		"email":                   party.Email,
+		"phone":                   party.Cellphone,
+		"address":                 party.Street,
+		"organization_type":       party.OrganizationType,
+		"tribute":                 party.Tribute,
+		"fiscal_responsibilities": party.FiscalResponsibilities,
+	}
+	if party.DV != nil {
+		snapshot["dv"] = *party.DV
+	}
+	if party.Company != nil {
+		snapshot["company"] = *party.Company
+	}
 	if party.Municipality != nil {
-		code := party.Municipality.Code
-		municipalityCode = &code
+		snapshot["municipality_code"] = party.Municipality.Code
 	}
 
-	return seedSaleCustomer{
-		Name:              &name,
-		DocumentType:      &documentType,
-		DocumentNumber:    &documentNumber,
-		DV:                party.DV,
-		Email:             party.Email,
-		Address:           &address,
-		Phone:             &phone,
-		MunicipalityCode:  municipalityCode,
-		LegalOrganization: party.OrganizationType,
-		Tribute:           party.Tribute,
-	}
+	value := db.NewJSON(snapshot)
+
+	return &value
 }
 
 func buildSeedSaleLine(
@@ -537,9 +514,7 @@ func buildSeedSaleLine(
 	totals := salesupport.Line(quantity, unitPrice, discount, product.TaxType, product.TaxRate, taxResponsible)
 
 	return seedSaleLine{
-		Type:         models.SaleItemType(product.Kind),
 		ProductID:    product.ID,
-		SKU:          product.SKU,
 		Description:  product.Name,
 		Quantity:     quantity,
 		UnitPrice:    unitPrice,
@@ -557,29 +532,29 @@ func buildSeedSaleLine(
 func buildSeedSalePayments(
 	seed []seedSalePayment,
 	total int64,
-) ([]seedSalePayment, models.SalePaymentType, error) {
+) ([]seedSalePayment, error) {
 	if len(seed) == 0 {
-		return nil, "", fmt.Errorf("la venta no tiene pagos")
+		return nil, fmt.Errorf("la venta no tiene pagos")
 	}
 
 	var sum int64
 	rows := make([]seedSalePayment, 0, len(seed))
 	for _, payment := range seed {
 		if payment.Amount <= 0 {
-			return nil, "", fmt.Errorf("el monto del pago debe ser mayor que cero")
+			return nil, fmt.Errorf("el monto del pago debe ser mayor que cero")
 		}
 
 		row := payment
 		switch payment.Method {
 		case models.PaymentEfectivo:
 			if payment.Received == nil || *payment.Received < payment.Amount {
-				return nil, "", fmt.Errorf("el efectivo recibido no cubre el pago")
+				return nil, fmt.Errorf("el efectivo recibido no cubre el pago")
 			}
 			change := *payment.Received - payment.Amount
 			row.Change = &change
 		case models.PaymentTransferencia:
 			if payment.Reference == nil || *payment.Reference == "" {
-				return nil, "", fmt.Errorf("la transferencia necesita serial")
+				return nil, fmt.Errorf("la transferencia necesita serial")
 			}
 		}
 
@@ -588,26 +563,8 @@ func buildSeedSalePayments(
 	}
 
 	if sum != total {
-		return nil, "", fmt.Errorf("los pagos suman %d y el total es %d", sum, total)
+		return nil, fmt.Errorf("los pagos suman %d y el total es %d", sum, total)
 	}
 
-	paymentType := models.SalePaymentMixto
-	if len(seed) == 1 {
-		switch seed[0].Method {
-		case models.PaymentEfectivo:
-			paymentType = models.SalePaymentEfectivo
-		case models.PaymentTransferencia:
-			paymentType = models.SalePaymentTransferencia
-		case models.PaymentTarjeta:
-			paymentType = models.SalePaymentTarjeta
-		case models.PaymentNequi:
-			paymentType = models.SalePaymentNequi
-		case models.PaymentDaviplata:
-			paymentType = models.SalePaymentDaviplata
-		default:
-			paymentType = models.SalePaymentOtro
-		}
-	}
-
-	return rows, paymentType, nil
+	return rows, nil
 }

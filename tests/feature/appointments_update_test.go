@@ -7,12 +7,11 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/tests"
 )
 
 // El admin reprograma una cita
 func TestAdminsCanRescheduleAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment)
 
@@ -34,7 +33,7 @@ func TestAdminsCanRescheduleAppointments(t *testing.T) {
 
 // El veterinario reprograma sus propias citas
 func TestVetsCanRescheduleTheirAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, profile := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
 	appointment := createAppointment(t, client, pet, profile, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
@@ -50,7 +49,7 @@ func TestVetsCanRescheduleTheirAppointments(t *testing.T) {
 
 // El propietario solo puede cancelar su cita programada
 func TestOwnersCanCancelTheirScheduledAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, party := ownerUser(t, client)
 	pet := client.Create(factories.Pet.For("owner", party))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -66,7 +65,7 @@ func TestOwnersCanCancelTheirScheduledAppointments(t *testing.T) {
 
 // El propietario no puede reprogramar
 func TestOwnersCannotRescheduleAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, party := ownerUser(t, client)
 	pet := client.Create(factories.Pet.For("owner", party))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -83,7 +82,7 @@ func TestOwnersCannotRescheduleAppointments(t *testing.T) {
 
 // No se puede saltar de programada a completada
 func TestAppointmentsRejectInvalidTransitions(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment)
 
@@ -97,7 +96,7 @@ func TestAppointmentsRejectInvalidTransitions(t *testing.T) {
 
 // Una cita cerrada no se vuelve a mover
 func TestAppointmentsRejectChangesOnTerminalStates(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment.State(factories.CompletedAppointment))
 
@@ -111,7 +110,7 @@ func TestAppointmentsRejectChangesOnTerminalStates(t *testing.T) {
 
 // Reprogramar tampoco puede cruzar otra cita del veterinario
 func TestAppointmentsRejectOverlapOnReschedule(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -130,7 +129,7 @@ func TestAppointmentsRejectOverlapOnReschedule(t *testing.T) {
 
 // La cita no choca consigo misma al reprogramarse en el mismo horario
 func TestAppointmentsCanKeepTheirOwnSlot(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	veterinarian := client.Create(factories.Veterinarian)
@@ -146,7 +145,7 @@ func TestAppointmentsCanKeepTheirOwnSlot(t *testing.T) {
 
 // El veterinario no puede tocar citas de otro
 func TestVetsCannotUpdateOtherVetsAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, _ := vetWithProfile(t, client)
 	other := client.Create(factories.Veterinarian)
 	pet := client.Create(factories.Pet)
@@ -162,7 +161,7 @@ func TestVetsCannotUpdateOtherVetsAppointments(t *testing.T) {
 
 // El admin puede reasignar el veterinario y la mascota
 func TestAdminsCanReassignAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment)
 	newVeterinarian := client.Create(factories.Veterinarian)
@@ -185,7 +184,7 @@ func TestAdminsCanReassignAppointments(t *testing.T) {
 
 // El veterinario no puede reasignar una cita
 func TestVetsCannotReassignAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, profile := vetWithProfile(t, client)
 	appointment := createAppointment(t, client, client.Create(factories.Pet), profile, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
 	newVeterinarian := client.Create(factories.Veterinarian)
@@ -200,7 +199,7 @@ func TestVetsCannotReassignAppointments(t *testing.T) {
 
 // El propietario tampoco puede reasignar
 func TestOwnersCannotReassignAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, party := ownerUser(t, client)
 	pet := client.Create(factories.Pet.For("owner", party))
 	veterinarian := client.Create(factories.Veterinarian)
@@ -217,7 +216,7 @@ func TestOwnersCannotReassignAppointments(t *testing.T) {
 
 // No se puede reasignar a un veterinario inactivo
 func TestAppointmentsReassignRejectsInactiveVets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment)
 	inactive := client.Create(factories.Veterinarian.State(factories.InactiveVeterinarian))
@@ -232,7 +231,7 @@ func TestAppointmentsReassignRejectsInactiveVets(t *testing.T) {
 
 // No se puede reasignar a una mascota inactiva
 func TestAppointmentsReassignRejectsInactivePets(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment)
 	inactive := client.Create(factories.Pet.State(factories.InactivePet))
@@ -247,7 +246,7 @@ func TestAppointmentsReassignRejectsInactivePets(t *testing.T) {
 
 // Una cita cerrada no se puede reasignar
 func TestAppointmentsReassignRejectsTerminalStates(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	appointment := client.Create(factories.Appointment.State(factories.CompletedAppointment))
 	newVeterinarian := client.Create(factories.Veterinarian)
@@ -262,7 +261,7 @@ func TestAppointmentsReassignRejectsTerminalStates(t *testing.T) {
 
 // Reprogramar tambien respeta el cruce de la mascota
 func TestAppointmentsRejectPetOverlapOnReschedule(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	token := adminToken(t, client)
 	pet := client.Create(factories.Pet)
 	firstVet := client.Create(factories.Veterinarian)
@@ -282,7 +281,7 @@ func TestAppointmentsRejectPetOverlapOnReschedule(t *testing.T) {
 
 // El veterinario no puede reprogramar en el pasado
 func TestVetsCannotRescheduleToThePast(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, profile := vetWithProfile(t, client)
 	appointment := createAppointment(t, client, client.Create(factories.Pet), profile, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
 
@@ -297,7 +296,7 @@ func TestVetsCannotRescheduleToThePast(t *testing.T) {
 
 // El propietario no puede tocar citas de mascotas ajenas
 func TestOwnersCannotUpdateOtherPetsAppointments(t *testing.T) {
-	client := tests.New(t)
+	client := appointmentClient(t)
 	_, token, _ := ownerUser(t, client)
 	appointment := client.Create(factories.Appointment)
 

@@ -102,6 +102,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 		).Label("empresa"),
 		rule.Field(&f.OrganizationType, rule.Max(255).Message(mensajes.Maximo)).Label("tipo de organización"),
 		rule.Field(&f.Tribute, rule.Max(255).Message(mensajes.Maximo)).Label("tributo"),
+		rule.Field(&f.FiscalResponsibilities, rule.Max(255).Message(mensajes.Maximo)).Label("responsabilidades fiscales"),
 	)
 }
 
@@ -173,6 +174,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 		rule.Field(&f.Company, rule.Max(255).Message(mensajes.Maximo)).Label("empresa"),
 		rule.Field(&f.OrganizationType, rule.Max(255).Message(mensajes.Maximo)).Label("tipo de organización"),
 		rule.Field(&f.Tribute, rule.Max(255).Message(mensajes.Maximo)).Label("tributo"),
+		rule.Field(&f.FiscalResponsibilities, rule.Max(255).Message(mensajes.Maximo)).Label("responsabilidades fiscales"),
 	)
 }
 
@@ -193,9 +195,9 @@ type thirdPartyResponse struct {
 	MunicipalityID         uuid.UUID           `json:"municipality_id"`
 	MunicipalityLabel      string              `json:"municipality_label"`
 	Street                 string              `json:"street"`
-	OrganizationType       *string             `json:"organization_type"`
-	Tribute                *string             `json:"tribute"`
-	FiscalResponsibilities *string             `json:"fiscal_responsibilities"`
+	OrganizationType       string              `json:"organization_type"`
+	Tribute                string              `json:"tribute"`
+	FiscalResponsibilities string              `json:"fiscal_responsibilities"`
 	CreatedAt              time.Time           `json:"created_at"`
 	UpdatedAt              time.Time           `json:"updated_at"`
 }
@@ -434,9 +436,9 @@ func Store(r *web.Request) *web.Response {
 		Cellphone:              form.Cellphone,
 		MunicipalityID:         form.MunicipalityID,
 		Street:                 form.Street,
-		OrganizationType:       form.OrganizationType,
-		Tribute:                form.Tribute,
-		FiscalResponsibilities: form.FiscalResponsibilities,
+		OrganizationType:       stringFromPtr(form.OrganizationType),
+		Tribute:                stringFromPtr(form.Tribute),
+		FiscalResponsibilities: stringFromPtr(form.FiscalResponsibilities),
 	}
 	if err := model.Create(r, &party); err != nil {
 		return web.Fail(err)
@@ -449,4 +451,14 @@ func Store(r *web.Request) *web.Response {
 	party.Municipality = &municipality
 
 	return web.JSON(map[string]any{"data": toResponse(party)}).WithStatus(http.StatusCreated)
+}
+
+// stringFromPtr convierte el puntero opcional en cadena vacia
+// Con cadena vacia el default de la base llena el campo fiscal
+func stringFromPtr(value *string) string {
+	if value == nil {
+		return ""
+	}
+
+	return *value
 }

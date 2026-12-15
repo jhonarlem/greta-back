@@ -64,7 +64,7 @@ func Login(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if !user.Active {
+	if !user.IsActive {
 		return web.Abortf(http.StatusForbidden, "El usuario está inactivo")
 	}
 	if !hash.Check(form.Password, user.Password) {

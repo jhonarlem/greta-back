@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"uuid"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
-	"uuid"
 
 	"app/models"
 	"app/services"
@@ -32,8 +32,11 @@ var (
 	ErrSaleProductNoPrice     = errors.New("sale product no price")
 	ErrSaleOwner              = errors.New("sale owner not active")
 	ErrSaleDiscount           = errors.New("sale discount invalid")
-	ErrSaleCustomerName       = errors.New("sale customer name required")
+	ErrSaleElectronicDisabled = errors.New("sale electronic invoicing disabled")
 )
+
+// consumidorFinalDocument es el documento del tercero CONSUMIDOR FINAL del seeder
+const consumidorFinalDocument = "222222222222"
 
 type InsufficientSaleStockError struct {
 	ProductName string
@@ -56,36 +59,17 @@ type SalePaymentInput struct {
 	Reference *string
 }
 
-type SaleCustomerInput struct {
-	Name              *string
-	DocumentType      *models.DocumentType
-	DocumentNumber    *string
-	DV                *int
-	Email             *string
-	Address           *string
-	Phone             *string
-	MunicipalityCode  *string
-	LegalOrganization *string
-	Tribute           *string
-}
-
-type saleCustomer struct {
-	Name              *string
-	DocumentType      *models.DocumentType
-	DocumentNumber    *string
-	DV                *int
-	Email             *string
-	Address           *string
-	Phone             *string
-	MunicipalityCode  *string
-	LegalOrganization *string
-	Tribute           *string
+// SaleInput trae el modo de la venta y sus datos opcionales
+// IsElectronic decide si la venta sale al POS interno o se factura electronicamente
+type SaleInput struct {
+	IsElectronic bool
+	DueDate      *date.Date
+	Payments     []SalePaymentInput
+	Notes        *string
 }
 
 type saleLine struct {
-	Type         models.SaleItemType
-	ProductID    *uuid.UUID
-	SKU          *string
+	ProductID    uuid.UUID
 	Description  string
 	Quantity     numeric.Decimal
 	UnitPrice    int64
@@ -107,15 +91,65 @@ type salePaymentRow struct {
 	Reference *string
 }
 
+// nextSaleNumber pide el consecutivo a la secuencia nativa correspondiente
+// El POS y las facturas electronicas llevan secuencias separadas
+func nextSaleNumber(ctx context.Context, isElectronic bool) (int, error) {
+	sequence := "pos_sale_consecutive_seq"
+	if isElectronic {
+		sequence = "electronic_sale_consecutive_seq"
+	}
+
+	next, err := db.SelectOne[int64](ctx, "select nextval('"+sequence+"')")
+	if err != nil {
+		return 0, err
+	}
+
+	return int(next), nil
+}
+
+// nextSaleReturnNumber pide el siguiente consecutivo de devoluciones a la secuencia
+func nextSaleReturnNumber(ctx context.Context) (int, error) {
+	next, err := db.SelectOne[int64](ctx, "select nextval('sale_return_consecutive_seq')")
+	if err != nil {
+		return 0, err
+	}
+
+	return int(next), nil
+}
+
+// salePrefix decide el prefijo del consecutivo segun el modo de la venta
+func salePrefix(settings models.ClinicSetting, isElectronic bool) string {
+	if isElectronic {
+		return settings.ElectronicPrefix
+	}
+
+	return settings.PosPrefix
+}
+
+// consumidorFinalID resuelve el tercero CONSUMIDOR FINAL para ventas sin cliente
+func consumidorFinalID(ctx context.Context) (uuid.UUID, error) {
+	party, err := model.Query[models.ThirdParty]().
+		WhereEq("document_number", consumidorFinalDocument).
+		First(ctx)
+	if err != nil {
+		return uuid.Nil(), ErrSaleOwner
+	}
+
+	return party.ID, nil
+}
+
 // CreateSaleFromConsultation emite la venta de una consulta
 // Las lineas salen de los productos usados y el stock no se vuelve a descontar
 func CreateSaleFromConsultation(
 	ctx context.Context,
 	user *models.User,
 	consultationID uuid.UUID,
-	payments []SalePaymentInput,
-	notes *string,
+	input SaleInput,
 ) (models.Sale, error) {
+	if len(input.Payments) == 0 {
+		return models.Sale{}, ErrSaleNoPayments
+	}
+
 	return db.TransactionValue(ctx, func(ctx context.Context) (models.Sale, error) {
 		consultation, err := model.Query[models.Consultation]().
 			With("pet", "pet.owner", "pet.owner.municipality", "veterinarian", "products", "products.product").
@@ -152,6 +186,9 @@ func CreateSaleFromConsultation(
 		if consultation.Pet == nil || consultation.Pet.Owner == nil {
 			return models.Sale{}, fmt.Errorf("la consulta no tiene mascota o propietario")
 		}
+		if !consultation.Pet.Owner.IsActive {
+			return models.Sale{}, ErrSaleOwner
+		}
 
 		taxResponsible := services.From(ctx).TaxResponsible
 		lines := make([]saleLine, 0, len(consultation.Products))
@@ -173,39 +210,37 @@ func CreateSaleFromConsultation(
 			lines = append(lines, line)
 		}
 
-		customer := customerFromOwner(consultation.Pet.Owner)
-
 		return createSale(
 			ctx,
-			&consultation.Pet.OwnerID,
-			customer,
+			consultation.Pet.Owner,
 			user.ID,
 			&consultation.ID,
 			lines,
-			payments,
-			notes,
+			input,
 		)
 	})
 }
 
-// CreateSaleDirect emite una venta de mostrador a un cliente registrado u ocasional
+// CreateSaleDirect emite una venta de mostrador
+// Sin owner_id la venta queda al CONSUMIDOR FINAL para no frenar el mostrador
 func CreateSaleDirect(
 	ctx context.Context,
 	user *models.User,
 	ownerID *uuid.UUID,
-	customerInput SaleCustomerInput,
 	items []SaleItemInput,
-	payments []SalePaymentInput,
-	notes *string,
+	input SaleInput,
 ) (models.Sale, error) {
 	if len(items) == 0 {
 		return models.Sale{}, ErrSaleNoItems
 	}
+	if len(input.Payments) == 0 {
+		return models.Sale{}, ErrSaleNoPayments
+	}
 
 	return db.TransactionValue(ctx, func(ctx context.Context) (models.Sale, error) {
-		var customer saleCustomer
+		var owner models.ThirdParty
 		if ownerID != nil {
-			owner, err := model.Query[models.ThirdParty]().
+			found, err := model.Query[models.ThirdParty]().
 				With("municipality").
 				WhereEq("id", *ownerID).
 				WhereEq("is_owner", true).
@@ -217,12 +252,22 @@ func CreateSaleDirect(
 				}
 				return models.Sale{}, err
 			}
-			customer = customerFromOwner(&owner)
+			owner = found
 		} else {
-			customer = customerFromInput(customerInput)
-			if customer.Name == nil || *customer.Name == "" {
-				return models.Sale{}, ErrSaleCustomerName
+			found, err := model.Query[models.ThirdParty]().
+				With("municipality").
+				WhereEq("document_number", consumidorFinalDocument).
+				First(ctx)
+			if err != nil {
+				if db.IsNotFound(err) {
+					return models.Sale{}, ErrSaleOwner
+				}
+				return models.Sale{}, err
 			}
+			owner = found
+		}
+		if !owner.IsActive {
+			return models.Sale{}, ErrSaleOwner
 		}
 
 		grouped, ids := groupSaleItems(items)
@@ -265,7 +310,7 @@ func CreateSaleDirect(
 			}
 		}
 
-		sale, err := createSale(ctx, ownerID, customer, user.ID, nil, lines, payments, notes)
+		sale, err := createSale(ctx, &owner, user.ID, nil, lines, input)
 		if err != nil {
 			return models.Sale{}, err
 		}
@@ -339,13 +384,11 @@ func VoidSale(ctx context.Context, user *models.User, saleID uuid.UUID, reason s
 
 func createSale(
 	ctx context.Context,
-	ownerID *uuid.UUID,
-	customer saleCustomer,
+	owner *models.ThirdParty,
 	issuedByUserID uuid.UUID,
 	consultationID *uuid.UUID,
 	lines []saleLine,
-	payments []SalePaymentInput,
-	notes *string,
+	input SaleInput,
 ) (models.Sale, error) {
 	var subtotal, discountTotal, taxTotal, total int64
 	for _, line := range lines {
@@ -355,53 +398,47 @@ func createSale(
 		total += line.Total
 	}
 
-	paymentRows, paymentType, err := buildSalePayments(payments, total)
+	paymentRows, err := buildSalePayments(input.Payments, total)
 	if err != nil {
 		return models.Sale{}, err
 	}
 
-	counter, err := model.Query[models.SaleCounter]().
-		WhereEq("id", 1).
-		LockForUpdate().
-		First(ctx)
+	settings, err := ClinicSettingsFor(ctx)
 	if err != nil {
 		return models.Sale{}, err
 	}
-
-	next := counter.LastNumber + 1
-	if err := model.Update(ctx, &counter, db.Values{"last_number": next}); err != nil {
-		return models.Sale{}, err
+	if input.IsElectronic && !settings.IsElectronicInvoicingEnabled {
+		return models.Sale{}, ErrSaleElectronicDisabled
 	}
 
-	consecutive := sales.Consecutive(next)
-	referenceCode := consecutive
+	next, err := nextSaleNumber(ctx, input.IsElectronic)
+	if err != nil {
+		return models.Sale{}, err
+	}
+	consecutive := sales.Consecutive(salePrefix(settings, input.IsElectronic), next)
 
+	ownerID := owner.ID
 	sale := models.Sale{
-		ConsecutiveNumber:         consecutive,
-		ConsultationID:            consultationID,
-		OwnerID:                   ownerID,
-		CustomerName:              customer.Name,
-		CustomerDocumentType:      customer.DocumentType,
-		CustomerDocumentNumber:    customer.DocumentNumber,
-		CustomerDV:                customer.DV,
-		CustomerEmail:             customer.Email,
-		CustomerAddress:           customer.Address,
-		CustomerPhone:             customer.Phone,
-		CustomerMunicipalityCode:  customer.MunicipalityCode,
-		CustomerLegalOrganization: customer.LegalOrganization,
-		CustomerTribute:           customer.Tribute,
-		IssuedByUserID:            issuedByUserID,
-		Status:                    models.SalePagado,
-		PaymentType:               paymentType,
-		Subtotal:                  subtotal,
-		DiscountTotal:             discountTotal,
-		TaxTotal:                  taxTotal,
-		Total:                     total,
-		ElectronicStatus:          models.ElectronicNoEnviada,
-		ReferenceCode:             &referenceCode,
-		ElectronicAttempts:        0,
-		Notes:                     notes,
+		ConsecutiveNumber: consecutive,
+		ConsultationID:    consultationID,
+		OwnerID:           ownerID,
+		IssuedByUserID:    issuedByUserID,
+		IsElectronic:      input.IsElectronic,
+		ElectronicStatus:  electronicStatusFor(input.IsElectronic),
+		DueDate:           input.DueDate,
+		Status:            models.SalePagado,
+		Subtotal:          subtotal,
+		DiscountTotal:     discountTotal,
+		TaxTotal:          taxTotal,
+		Total:             total,
+		CustomerSnapshot:  customerSnapshot(owner),
+		Notes:             input.Notes,
 	}
+	if input.IsElectronic {
+		reference := consecutive
+		sale.ReferenceCode = &reference
+	}
+
 	if err := model.Create(ctx, &sale); err != nil {
 		return models.Sale{}, err
 	}
@@ -409,9 +446,7 @@ func createSale(
 	for _, line := range lines {
 		item := models.SaleItem{
 			SaleID:       sale.ID,
-			Type:         line.Type,
 			ProductID:    line.ProductID,
-			SKU:          line.SKU,
 			Description:  line.Description,
 			Quantity:     line.Quantity,
 			UnitPrice:    line.UnitPrice,
@@ -446,16 +481,54 @@ func createSale(
 	return sale, nil
 }
 
-func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentRow, models.SalePaymentType, error) {
-	if len(payments) == 0 {
-		return nil, "", ErrSaleNoPayments
+// electronicStatusFor marca las ventas del POS como no_aplica
+func electronicStatusFor(isElectronic bool) models.ElectronicStatus {
+	if isElectronic {
+		return models.ElectronicNoEnviada
 	}
 
+	return models.ElectronicNoAplica
+}
+
+// customerSnapshot congela los datos del cliente al momento de la venta
+// Sirve para reconstruir el customer de Factus v2 sin depender de cambios futuros
+func customerSnapshot(owner *models.ThirdParty) *db.JSON[map[string]any] {
+	if owner == nil {
+		return nil
+	}
+
+	snapshot := map[string]any{
+		"document_type":           string(owner.DocumentType),
+		"document_number":         owner.DocumentNumber,
+		"name":                    owner.Name,
+		"email":                   owner.Email,
+		"phone":                   owner.Cellphone,
+		"address":                 owner.Street,
+		"organization_type":       owner.OrganizationType,
+		"tribute":                 owner.Tribute,
+		"fiscal_responsibilities": owner.FiscalResponsibilities,
+	}
+	if owner.DV != nil {
+		snapshot["dv"] = *owner.DV
+	}
+	if owner.Company != nil {
+		snapshot["company"] = *owner.Company
+	}
+	if owner.Municipality != nil {
+		snapshot["municipality_code"] = owner.Municipality.Code
+	}
+
+	value := db.NewJSON(snapshot)
+
+	return &value
+}
+
+func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentRow, error) {
 	var sum int64
 	rows := make([]salePaymentRow, 0, len(payments))
 	for _, payment := range payments {
 		if payment.Amount <= 0 {
-			return nil, "", ErrSalePaymentAmount
+			return nil, ErrSalePaymentAmount
 		}
 
 		row := salePaymentRow{
@@ -466,14 +539,14 @@ func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentR
 		switch payment.Method {
 		case models.PaymentEfectivo:
 			if payment.Received == nil || *payment.Received < payment.Amount {
-				return nil, "", ErrSaleCashReceived
+				return nil, ErrSaleCashReceived
 			}
 			change := *payment.Received - payment.Amount
 			row.Received = payment.Received
 			row.Change = &change
 		case models.PaymentTransferencia:
 			if payment.Reference == nil || *payment.Reference == "" {
-				return nil, "", ErrSaleTransferReference
+				return nil, ErrSaleTransferReference
 			}
 			row.Reference = payment.Reference
 		default:
@@ -485,28 +558,10 @@ func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentR
 	}
 
 	if sum != total {
-		return nil, "", ErrSalePaymentsTotal
+		return nil, ErrSalePaymentsTotal
 	}
 
-	paymentType := models.SalePaymentMixto
-	if len(payments) == 1 {
-		switch payments[0].Method {
-		case models.PaymentEfectivo:
-			paymentType = models.SalePaymentEfectivo
-		case models.PaymentTransferencia:
-			paymentType = models.SalePaymentTransferencia
-		case models.PaymentTarjeta:
-			paymentType = models.SalePaymentTarjeta
-		case models.PaymentNequi:
-			paymentType = models.SalePaymentNequi
-		case models.PaymentDaviplata:
-			paymentType = models.SalePaymentDaviplata
-		default:
-			paymentType = models.SalePaymentOtro
-		}
-	}
-
-	return rows, paymentType, nil
+	return rows, nil
 }
 
 func buildSaleLine(
@@ -522,13 +577,9 @@ func buildSaleLine(
 	}
 
 	totals := sales.Line(quantity, unitPrice, discount, product.TaxType, product.TaxRate, taxResponsible)
-	productID := product.ID
-	sku := product.SKU
 
 	return saleLine{
-		Type:         models.SaleItemType(product.Kind),
-		ProductID:    &productID,
-		SKU:          &sku,
+		ProductID:    product.ID,
 		Description:  product.Name,
 		Quantity:     quantity,
 		UnitPrice:    unitPrice,
@@ -541,48 +592,6 @@ func buildSaleLine(
 		TaxTotal:     totals.Tax,
 		Total:        totals.Total,
 	}, nil
-}
-
-func customerFromOwner(owner *models.ThirdParty) saleCustomer {
-	name := owner.Name
-	documentNumber := owner.DocumentNumber
-	documentType := owner.DocumentType
-	phone := owner.Cellphone
-	address := owner.Street
-
-	var municipalityCode *string
-	if owner.Municipality != nil {
-		code := owner.Municipality.Code
-		municipalityCode = &code
-	}
-
-	return saleCustomer{
-		Name:              &name,
-		DocumentType:      &documentType,
-		DocumentNumber:    &documentNumber,
-		DV:                owner.DV,
-		Email:             owner.Email,
-		Address:           &address,
-		Phone:             &phone,
-		MunicipalityCode:  municipalityCode,
-		LegalOrganization: owner.OrganizationType,
-		Tribute:           owner.Tribute,
-	}
-}
-
-func customerFromInput(input SaleCustomerInput) saleCustomer {
-	return saleCustomer{
-		Name:              input.Name,
-		DocumentType:      input.DocumentType,
-		DocumentNumber:    input.DocumentNumber,
-		DV:                input.DV,
-		Email:             input.Email,
-		Address:           input.Address,
-		Phone:             input.Phone,
-		MunicipalityCode:  input.MunicipalityCode,
-		LegalOrganization: input.LegalOrganization,
-		Tribute:           input.Tribute,
-	}
 }
 
 func groupSaleItems(items []SaleItemInput) (map[uuid.UUID]numeric.Decimal, []uuid.UUID) {
@@ -610,10 +619,7 @@ func restoreSaleStock(ctx context.Context, items []models.SaleItem) error {
 	quantities := make(map[uuid.UUID]numeric.Decimal)
 
 	for _, item := range items {
-		if item.ProductID == nil {
-			continue
-		}
-		quantities[*item.ProductID] = quantities[*item.ProductID].Add(item.Quantity)
+		quantities[item.ProductID] = quantities[item.ProductID].Add(item.Quantity)
 	}
 
 	return restoreStockQuantities(ctx, quantities)

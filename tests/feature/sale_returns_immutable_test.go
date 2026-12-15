@@ -12,6 +12,7 @@ import (
 // La devolución no se edita ni se borra
 func TestSaleReturnsAreImmutable(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, _, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -28,7 +29,7 @@ func TestSaleReturnsAreImmutable(t *testing.T) {
 		AssertCreated()
 
 	saleReturn, err := model.Query[models.SaleReturn]().
-		WhereEq("consecutive_number", "DEV-0001").
+		WhereEq("consecutive_number", "NC-0001").
 		First(client.Context())
 	if err != nil {
 		t.Fatalf("no se encontró la devolución: %v", err)

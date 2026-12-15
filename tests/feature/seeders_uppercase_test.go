@@ -43,7 +43,7 @@ func TestSeedersKeepFreeTextUppercase(t *testing.T) {
 	check("consultations", "reason", "symptoms", "diagnosis", "treatment", "observations")
 	check("consultation_products", "administration_route")
 	check("preventive_treatments", "biological_name", "laboratory", "lot", "administered_dose", "notes")
-	check("sales", "consecutive_number", "customer_name", "customer_document_type", "customer_address", "customer_legal_organization", "customer_tribute", "reference_code", "void_reason")
-	check("sale_items", "sku", "description")
+	check("sales", "consecutive_number", "void_reason")
+	check("sale_items", "description")
 	check("sale_payments", "reference")
 }

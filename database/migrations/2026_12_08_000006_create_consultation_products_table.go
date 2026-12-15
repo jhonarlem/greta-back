@@ -11,7 +11,7 @@ import (
 func createConsultationProductsTable(ctx context.Context) error {
 	return schema.Create(ctx, "consultation_products", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
-		table.ForeignUUID("consultation_id").References("consultations").CascadeOnDelete()
+		table.ForeignUUID("consultation_id").References("consultations").RestrictOnDelete()
 		table.ForeignUUID("product_id").References("products").RestrictOnDelete()
 		table.Decimal("quantity", 10, 2)
 		table.BigInteger("unit_price")

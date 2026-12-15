@@ -3,6 +3,7 @@ package salereturns
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"sort"
 	"time"
@@ -55,25 +56,25 @@ func (f *StoreRequest) Rules() validation.Rules {
 }
 
 type itemResponse struct {
-	ID           uuid.UUID       `json:"id"`
-	SaleItemID   uuid.UUID       `json:"sale_item_id"`
-	SKU          *string         `json:"sku"`
-	Description  string          `json:"description"`
-	Quantity     numeric.Decimal `json:"quantity"`
-	UnitPrice    int64           `json:"unit_price"`
-	Discount     int64           `json:"discount"`
-	DiscountRate numeric.Decimal `json:"discount_rate"`
-	TaxType      models.TaxType  `json:"tax_type"`
-	TaxRate      int             `json:"tax_rate"`
-	BaseTotal    int64           `json:"base_total"`
-	TaxTotal     int64           `json:"tax_total"`
-	Total        int64           `json:"total"`
+	ID          uuid.UUID       `json:"id"`
+	SaleItemID  uuid.UUID       `json:"sale_item_id"`
+	ProductID   uuid.UUID       `json:"product_id"`
+	SKU         string          `json:"sku"`
+	Description string          `json:"description"`
+	Quantity    numeric.Decimal `json:"quantity"`
+	UnitPrice   int64           `json:"unit_price"`
+	Discount    int64           `json:"discount"`
+	TaxType     models.TaxType  `json:"tax_type"`
+	TaxRate     int             `json:"tax_rate"`
+	BaseTotal   int64           `json:"base_total"`
+	TaxTotal    int64           `json:"tax_total"`
+	Total       int64           `json:"total"`
 }
 
 type saleReturnResponse struct {
 	ID                    uuid.UUID                   `json:"id"`
 	ConsecutiveNumber     string                      `json:"consecutive_number"`
-	ReferenceCode         string                      `json:"reference_code"`
+	ReferenceCode         *string                     `json:"reference_code"`
 	SaleID                uuid.UUID                   `json:"sale_id"`
 	SaleConsecutiveNumber string                      `json:"sale_consecutive_number"`
 	Reason                string                      `json:"reason"`
@@ -82,15 +83,16 @@ type saleReturnResponse struct {
 	RefundDiscountTotal   int64                       `json:"refund_discount_total"`
 	RefundTaxTotal        int64                       `json:"refund_tax_total"`
 	RefundTotal           int64                       `json:"refund_total"`
+	IsElectronic          bool                        `json:"is_electronic"`
+	ElectronicStatus      models.ElectronicStatus     `json:"electronic_status"`
 	CorrectionConceptCode models.SaleReturnCorrection `json:"correction_concept_code"`
 	CorrectionConceptName string                      `json:"correction_concept_name"`
 	CustomizationID       int                         `json:"customization_id"`
 	BillNumber            *string                     `json:"bill_number"`
-	ElectronicStatus      models.ElectronicStatus     `json:"electronic_status"`
 	ElectronicNumber      *string                     `json:"electronic_number"`
-	FactusID              *int64                      `json:"factus_id"`
 	CUFE                  *string                     `json:"cufe"`
 	QRCodeValue           *string                     `json:"qr_code_value"`
+	PublicURL             *string                     `json:"public_url"`
 	ElectronicError       *string                     `json:"electronic_error"`
 	ElectronicAttempts    int                         `json:"electronic_attempts"`
 	ElectronicSentAt      *time.Time                  `json:"electronic_sent_at"`
@@ -117,27 +119,42 @@ func toResponse(r *web.Request, saleReturn models.SaleReturn) saleReturnResponse
 
 	items := make([]itemResponse, 0, len(saleReturn.Items))
 	for _, item := range saleReturn.Items {
-		var sku *string
+		// El precio y los impuestos viven congelados en la linea original de la venta
+		productID := uuid.Nil()
+		sku := ""
 		description := ""
+		unitPrice := int64(0)
+		taxType := models.TaxExento
+		taxRate := 0
 		if item.SaleItem != nil {
-			sku = item.SaleItem.SKU
+			productID = item.SaleItem.ProductID
 			description = item.SaleItem.Description
+			unitPrice = item.SaleItem.UnitPrice
+			taxType = item.SaleItem.TaxType
+			taxRate = item.SaleItem.TaxRate
+			if item.SaleItem.Product != nil {
+				sku = item.SaleItem.Product.SKU
+			}
 		}
 
+		gross := int64(math.Round(item.Quantity.Float64() * float64(unitPrice)))
+		discount := maxInt64(gross-item.Total, 0)
+
 		items = append(items, itemResponse{
-			ID:           item.ID,
-			SaleItemID:   item.SaleItemID,
-			SKU:          sku,
-			Description:  description,
-			Quantity:     item.Quantity,
-			UnitPrice:    item.UnitPrice,
-			Discount:     item.Discount,
-			DiscountRate: item.DiscountRate,
-			TaxType:      item.TaxType,
-			TaxRate:      item.TaxRate,
-			BaseTotal:    item.BaseTotal,
-			TaxTotal:     item.TaxTotal,
-			Total:        item.Total,
+			ID:          item.ID,
+			SaleItemID:  item.SaleItemID,
+			ProductID:   productID,
+			SKU:         sku,
+			Description: description,
+			Quantity:    item.Quantity,
+			UnitPrice:   unitPrice,
+			TaxType:     taxType,
+			TaxRate:     taxRate,
+			BaseTotal:   item.BaseTotal,
+			TaxTotal:    item.TaxTotal,
+			Total:       item.Total,
+			// el descuento no se guarda: sale del bruto congelado menos el total devuelto
+			Discount: discount,
 		})
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -167,15 +184,16 @@ func toResponse(r *web.Request, saleReturn models.SaleReturn) saleReturnResponse
 		RefundDiscountTotal:   saleReturn.RefundDiscountTotal,
 		RefundTaxTotal:        saleReturn.RefundTaxTotal,
 		RefundTotal:           saleReturn.RefundTotal,
+		IsElectronic:          saleReturn.IsElectronic,
+		ElectronicStatus:      saleReturn.ElectronicStatus,
 		CorrectionConceptCode: saleReturn.CorrectionConceptCode,
 		CorrectionConceptName: saleReturn.CorrectionConceptCode.Name(),
 		CustomizationID:       saleReturn.CustomizationID,
 		BillNumber:            saleReturn.BillNumber,
-		ElectronicStatus:      saleReturn.ElectronicStatus,
 		ElectronicNumber:      saleReturn.ElectronicNumber,
-		FactusID:              saleReturn.FactusID,
 		CUFE:                  saleReturn.CUFE,
 		QRCodeValue:           saleReturn.QRCodeValue,
+		PublicURL:             saleReturn.PublicURL,
 		ElectronicError:       saleReturn.ElectronicError,
 		ElectronicAttempts:    saleReturn.ElectronicAttempts,
 		ElectronicSentAt:      electronicSentAt,
@@ -200,7 +218,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	page, err := model.Query[models.SaleReturn]().
-		With("items", "items.sale_item", "processed_by_user").
+		With("items", "items.sale_item", "items.sale_item.product", "processed_by_user").
 		WhereEq("sale_id", sale.ID).
 		OrderByDesc("created_at").
 		OrderByDesc("id").
@@ -218,7 +236,7 @@ func Index(r *web.Request) *web.Response {
 // Show devuelve una devolucion con su venta y sus lineas
 func Show(r *web.Request) *web.Response {
 	saleReturn, err := model.Query[models.SaleReturn]().
-		With("sale", "items", "items.sale_item", "processed_by_user").
+		With("sale", "items", "items.sale_item", "items.sale_item.product", "processed_by_user").
 		FromRoute(r, "saleReturn")
 	if err != nil {
 		return web.Fail(err)
@@ -265,8 +283,6 @@ func Store(r *web.Request) *web.Response {
 		switch {
 		case errors.Is(err, actions.ErrSaleReturnVoided):
 			return web.Abortf(http.StatusConflict, mensajes.VentaDevolucionAnulada)
-		case errors.Is(err, actions.ErrSaleReturnAccepted):
-			return web.Abortf(http.StatusConflict, mensajes.VentaDevolucionAceptada)
 		case errors.Is(err, actions.ErrSaleReturnNoItems):
 			return web.Invalid("items", mensajes.VentaDevolucionSinLineas)
 		case errors.Is(err, actions.ErrSaleReturnItemNotFound):
@@ -290,7 +306,14 @@ func Store(r *web.Request) *web.Response {
 
 func loadSaleReturn(ctx context.Context, id uuid.UUID) (models.SaleReturn, error) {
 	return model.Query[models.SaleReturn]().
-		With("sale", "items", "items.sale_item", "processed_by_user").
+		With("sale", "items", "items.sale_item", "items.sale_item.product", "processed_by_user").
 		WhereEq("id", id).
 		First(ctx)
+}
+
+func maxInt64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
 }

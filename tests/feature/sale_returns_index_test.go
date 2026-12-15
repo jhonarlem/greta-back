@@ -12,6 +12,7 @@ import (
 // El admin el veterinario emisor y el propietario ven las devoluciones de la venta
 func TestSaleReturnsCanBeListedAndShown(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	_, vetToken, _ := vetWithProfile(t, client)
 	_, ownerToken, party := ownerUser(t, client)
 	product := saleProduct(t, client, 10, 20000, models.TaxGravado, 19)
@@ -35,9 +36,9 @@ func TestSaleReturnsCanBeListedAndShown(t *testing.T) {
 		GetJSON("/api/v1/sales/"+sale.ID.String()+"/returns").
 		AssertOK().
 		AssertJSONCount("data", 2).
-		AssertJSONPath("data.0.consecutive_number", "DEV-0002").
+		AssertJSONPath("data.0.consecutive_number", "NC-0002").
 		AssertJSONPath("data.0.reason", "SEGUNDA").
-		AssertJSONPath("data.1.consecutive_number", "DEV-0001")
+		AssertJSONPath("data.1.consecutive_number", "NC-0001")
 
 	client.WithToken(ownerToken).
 		GetJSON("/api/v1/sales/"+sale.ID.String()+"/returns").
@@ -51,7 +52,7 @@ func TestSaleReturnsCanBeListedAndShown(t *testing.T) {
 		AssertJSONPath("message", "No encontrado")
 
 	first, err := model.Query[models.SaleReturn]().
-		WhereEq("consecutive_number", "DEV-0001").
+		WhereEq("consecutive_number", "NC-0001").
 		First(client.Context())
 	if err != nil {
 		t.Fatalf("no se encontró la devolución: %v", err)
@@ -61,7 +62,7 @@ func TestSaleReturnsCanBeListedAndShown(t *testing.T) {
 		GetJSON("/api/v1/sale-returns/"+first.ID.String()).
 		AssertOK().
 		AssertJSONPath("data.id", first.ID.String()).
-		AssertJSONPath("data.sale_consecutive_number", "FACT-0001").
+		AssertJSONPath("data.sale_consecutive_number", "POS-0001").
 		AssertJSONPath("data.reason", "PRIMERA").
 		AssertJSONCount("data.items", 1)
 

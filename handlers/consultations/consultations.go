@@ -69,21 +69,71 @@ func (f *ConsultationProductRequest) Rules() validation.Rules {
 	)
 }
 
+type PreventiveTreatmentRequest struct {
+	Type              models.PreventiveTreatmentType `json:"type"`
+	ProductID         *uuid.UUID                     `json:"product_id"`
+	BiologicalName    *string                        `json:"biological_name" transform:"uppercase"`
+	Laboratory        *string                        `json:"laboratory" transform:"uppercase"`
+	Lot               *string                        `json:"lot" transform:"uppercase"`
+	ApplicationDate   *date.Date                     `json:"application_date"`
+	LotExpirationDate *date.Date                     `json:"lot_expiration_date"`
+	NextDoseDate      *date.Date                     `json:"next_dose_date"`
+	AdministeredDose  *string                        `json:"administered_dose" transform:"uppercase"`
+	Notes             *string                        `json:"notes" transform:"uppercase"`
+}
+
+func (f *PreventiveTreatmentRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Type,
+			rule.Required.Message(mensajes.Requerido),
+			rule.In(
+				models.PreventiveTreatmentVacuna,
+				models.PreventiveTreatmentDesparasitacion,
+				models.PreventiveTreatmentOtro,
+			).Message(mensajes.TipoTratamientoInvalido),
+		).Invalid(mensajes.TipoTratamientoInvalido).Label("tipo"),
+		rule.Field(&f.ProductID,
+			model.Exists[models.Product]().
+				Where("is_active", true).
+				Message(mensajes.ProductoInactivo),
+		).Invalid(mensajes.ProductoInvalido).Label("producto"),
+		rule.Field(&f.BiologicalName,
+			rule.When(f.ProductID == nil,
+				rule.Required.Message(mensajes.Requerido),
+			),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("nombre del biológico"),
+		rule.Field(&f.Laboratory,
+			rule.When(f.Type == models.PreventiveTreatmentVacuna,
+				rule.Required.Message(mensajes.VacunaLaboratorioRequerido),
+			),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("laboratorio"),
+		rule.Field(&f.Lot,
+			rule.When(f.Type == models.PreventiveTreatmentVacuna,
+				rule.Required.Message(mensajes.VacunaLoteRequerido),
+			),
+			rule.Max(255).Message(mensajes.Maximo),
+		).Label("lote"),
+	)
+}
+
 type StoreRequest struct {
-	AppointmentID   *uuid.UUID                   `json:"appointment_id"`
-	PetID           uuid.UUID                    `json:"pet_id"`
-	VeterinarianID  *uuid.UUID                   `json:"veterinarian_id"`
-	ConsultedAt     *time.Time                   `json:"consulted_at"`
-	WeightKg        *numeric.Decimal             `json:"weight_kg"`
-	TemperatureC    *numeric.Decimal             `json:"temperature_c"`
-	HeartRate       *int                         `json:"heart_rate"`
-	RespiratoryRate *int                         `json:"respiratory_rate"`
-	Reason          string                       `json:"reason" transform:"uppercase"`
-	Symptoms        *string                      `json:"symptoms" transform:"uppercase"`
-	Diagnosis       string                       `json:"diagnosis" transform:"uppercase"`
-	Treatment       *string                      `json:"treatment" transform:"uppercase"`
-	Observations    *string                      `json:"observations" transform:"uppercase"`
-	Products        []ConsultationProductRequest `json:"products"`
+	AppointmentID        *uuid.UUID                   `json:"appointment_id"`
+	PetID                uuid.UUID                    `json:"pet_id"`
+	VeterinarianID       *uuid.UUID                   `json:"veterinarian_id"`
+	ConsultedAt          *time.Time                   `json:"consulted_at"`
+	WeightKg             *numeric.Decimal             `json:"weight_kg"`
+	TemperatureC         *numeric.Decimal             `json:"temperature_c"`
+	HeartRate            *int                         `json:"heart_rate"`
+	RespiratoryRate      *int                         `json:"respiratory_rate"`
+	Reason               string                       `json:"reason" transform:"uppercase"`
+	Symptoms             *string                      `json:"symptoms" transform:"uppercase"`
+	Diagnosis            string                       `json:"diagnosis" transform:"uppercase"`
+	Treatment            *string                      `json:"treatment" transform:"uppercase"`
+	Observations         *string                      `json:"observations" transform:"uppercase"`
+	Products             []ConsultationProductRequest `json:"products"`
+	PreventiveTreatments []PreventiveTreatmentRequest `json:"preventive_treatments"`
 }
 
 func (f *StoreRequest) Rules() validation.Rules {
@@ -123,6 +173,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 		rule.Field(&f.Treatment, rule.Max(2000).Message(mensajes.Maximo)).Label("tratamiento"),
 		rule.Field(&f.Observations, rule.Max(2000).Message(mensajes.Maximo)).Label("observaciones"),
 		rule.Field(&f.Products, rule.Max(50).Message("No puedes agregar más de 50 productos")),
+		rule.Field(&f.PreventiveTreatments, rule.Max(20).Message("No puedes agregar más de 20 tratamientos preventivos")),
 	)
 }
 
@@ -134,6 +185,19 @@ type consultationProductResponse struct {
 	UnitPrice           int64           `json:"unit_price"`
 	Subtotal            int64           `json:"subtotal"`
 	AdministrationRoute *string         `json:"administration_route"`
+}
+
+type preventiveTreatmentSummary struct {
+	ID                uuid.UUID                      `json:"id"`
+	ProductID         *uuid.UUID                     `json:"product_id"`
+	ProductName       string                         `json:"product_name"`
+	Type              models.PreventiveTreatmentType `json:"type"`
+	BiologicalName    string                         `json:"biological_name"`
+	Laboratory        *string                        `json:"laboratory"`
+	Lot               *string                        `json:"lot"`
+	LotExpirationDate *date.Date                     `json:"lot_expiration_date"`
+	ApplicationDate   date.Date                      `json:"application_date"`
+	NextDoseDate      *date.Date                     `json:"next_dose_date"`
 }
 
 type consultationResponse struct {
@@ -156,6 +220,7 @@ type consultationResponse struct {
 	Treatment        *string                       `json:"treatment"`
 	Observations     *string                       `json:"observations"`
 	Products         []consultationProductResponse `json:"products"`
+	Preventives      []preventiveTreatmentSummary  `json:"preventive_treatments"`
 	Total            int64                         `json:"total"`
 	CreatedAt        time.Time                     `json:"created_at"`
 	UpdatedAt        time.Time                     `json:"updated_at"`
@@ -200,6 +265,26 @@ func toResponse(r *web.Request, consultation models.Consultation) consultationRe
 		})
 	}
 
+	preventives := make([]preventiveTreatmentSummary, 0, len(consultation.PreventiveTreatments))
+	for _, treatment := range consultation.PreventiveTreatments {
+		productName := ""
+		if treatment.Product != nil {
+			productName = treatment.Product.Name
+		}
+		preventives = append(preventives, preventiveTreatmentSummary{
+			ID:                treatment.ID,
+			ProductID:         treatment.ProductID,
+			ProductName:       productName,
+			Type:              treatment.Type,
+			BiologicalName:    treatment.BiologicalName,
+			Laboratory:        treatment.Laboratory,
+			Lot:               treatment.Lot,
+			LotExpirationDate: treatment.LotExpirationDate,
+			ApplicationDate:   treatment.ApplicationDate,
+			NextDoseDate:      treatment.NextDoseDate,
+		})
+	}
+
 	return consultationResponse{
 		ID:               consultation.ID,
 		AppointmentID:    consultation.AppointmentID,
@@ -220,6 +305,7 @@ func toResponse(r *web.Request, consultation models.Consultation) consultationRe
 		Treatment:        consultation.Treatment,
 		Observations:     consultation.Observations,
 		Products:         products,
+		Preventives:      preventives,
 		Total:            total,
 		CreatedAt:        consultation.CreatedAt.In(location),
 		UpdatedAt:        consultation.UpdatedAt.In(location),
@@ -240,7 +326,7 @@ func Index(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	query := model.Query[models.Consultation]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "products", "products.product")
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "products", "products.product", "preventive_treatments", "preventive_treatments.product")
 
 	if user.IsPropietario() {
 		owner, err := actions.OwnerForUser(r, user)
@@ -313,7 +399,7 @@ func Index(r *web.Request) *web.Response {
 
 func Show(r *web.Request) *web.Response {
 	consultation, err := model.Query[models.Consultation]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "products", "products.product").
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "products", "products.product", "preventive_treatments", "preventive_treatments.product").
 		FromRoute(r, "consultation")
 	if err != nil {
 		return web.Fail(err)
@@ -368,6 +454,21 @@ func Store(r *web.Request) *web.Response {
 
 	lines := aggregateLines(form.Products)
 	productIDs := uniqueProductIDs(lines)
+
+	consultedAt := date.Now(r)
+	if form.ConsultedAt != nil {
+		consultedAt = *form.ConsultedAt
+	}
+
+	preventiveInputs, fail := preparePreventiveTreatments(r, &form, veterinarian, pet.ID, consultedAt)
+	if fail != nil {
+		return fail
+	}
+	for _, input := range preventiveInputs {
+		if input.ProductID != nil && !containsProductID(productIDs, *input.ProductID) {
+			productIDs = append(productIDs, *input.ProductID)
+		}
+	}
 	products, err := loadProducts(r, productIDs)
 	if err != nil {
 		return web.Fail(err)
@@ -379,11 +480,6 @@ func Store(r *web.Request) *web.Response {
 		if !product.IsActive {
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.ProductoInactivo)
 		}
-	}
-
-	consultedAt := date.Now(r)
-	if form.ConsultedAt != nil {
-		consultedAt = *form.ConsultedAt
 	}
 
 	consultation, err := db.TransactionValue(r, func(ctx context.Context) (models.Consultation, error) {
@@ -417,6 +513,15 @@ func Store(r *web.Request) *web.Response {
 		}
 
 		lockedProducts := make(map[uuid.UUID]models.Product, len(productIDs))
+		needs := make(map[uuid.UUID]numeric.Decimal, len(productIDs))
+		for _, line := range lines {
+			needs[line.ProductID] = needs[line.ProductID].Add(line.Quantity)
+		}
+		for _, input := range preventiveInputs {
+			if input.ProductID != nil {
+				needs[*input.ProductID] = needs[*input.ProductID].Add(numeric.MustParse("1.00"))
+			}
+		}
 		for _, productID := range productIDs {
 			product, err := model.Query[models.Product]().
 				WhereEq("id", productID).
@@ -429,8 +534,7 @@ func Store(r *web.Request) *web.Response {
 				return models.Consultation{}, errProductInactive
 			}
 			if product.TrackStock {
-				needed := totalQuantity(lines, productID)
-				if product.CurrentStock.Cmp(needed) < 0 {
+				if product.CurrentStock.Cmp(needs[productID]) < 0 {
 					return models.Consultation{}, insufficientStockError{ProductName: product.Name}
 				}
 			}
@@ -456,6 +560,12 @@ func Store(r *web.Request) *web.Response {
 			return models.Consultation{}, err
 		}
 
+		// Los preventivos quedan ligados a la consulta recien creada
+		for i := range preventiveInputs {
+			consultationID := consultation.ID
+			preventiveInputs[i].ConsultationID = &consultationID
+		}
+
 		for _, line := range lines {
 			product := lockedProducts[line.ProductID]
 			unitPrice := int64(0)
@@ -474,12 +584,28 @@ func Store(r *web.Request) *web.Response {
 			}
 		}
 
+		for _, input := range preventiveInputs {
+			var product *models.Product
+			if input.ProductID != nil {
+				locked := lockedProducts[*input.ProductID]
+				product = &locked
+			}
+
+			treatment, err := actions.NewPreventiveTreatment(input, product)
+			if err != nil {
+				return models.Consultation{}, err
+			}
+			if err := model.Create(ctx, &treatment); err != nil {
+				return models.Consultation{}, err
+			}
+		}
+
 		for _, productID := range productIDs {
 			product := lockedProducts[productID]
 			if !product.TrackStock {
 				continue
 			}
-			newStock := product.CurrentStock.Sub(totalQuantity(lines, productID))
+			newStock := product.CurrentStock.Sub(needs[productID])
 			if err := model.Update(ctx, &product, db.Values{"current_stock": newStock}); err != nil {
 				return models.Consultation{}, err
 			}
@@ -508,6 +634,14 @@ func Store(r *web.Request) *web.Response {
 		case errors.Is(err, errAppointmentClosed):
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.CitaCerradaConsulta)
 		case errors.Is(err, errProductInactive):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.ProductoInactivo)
+		case errors.Is(err, actions.ErrPreventiveVacunaLot):
+			return web.Invalid("preventive_treatments", mensajes.VacunaLoteRequerido)
+		case errors.Is(err, actions.ErrPreventiveBiologicalName):
+			return web.Invalid("preventive_treatments", mensajes.Requerido)
+		case errors.Is(err, actions.ErrPreventiveLotExpiration):
+			return web.Invalid("preventive_treatments", mensajes.LoteVencimientoMenor)
+		case errors.Is(err, actions.ErrPreventiveProductInactive):
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.ProductoInactivo)
 		}
 
@@ -560,7 +694,7 @@ func resolveConsultationVeterinarian(ctx context.Context, user *models.User, sen
 		if err != nil {
 			return nil, web.Fail(err)
 		}
-		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.Active) {
+		if !veterinarian.IsActive || (veterinarian.User != nil && !veterinarian.User.IsActive) {
 			return nil, web.Abortf(http.StatusUnprocessableEntity, mensajes.VeterinarioNoActivo)
 		}
 		return &veterinarian, nil
@@ -642,6 +776,62 @@ func totalQuantity(lines []consultationLine, productID uuid.UUID) numeric.Decima
 	return total
 }
 
+// preparePreventiveTreatments convierte los preventivos del payload en inputs listos
+// Sin fecha de aplicacion queda la fecha de la consulta en hora de Bogota
+func preparePreventiveTreatments(
+	r *web.Request,
+	form *StoreRequest,
+	veterinarian *models.Veterinarian,
+	petID uuid.UUID,
+	consultedAt time.Time,
+) ([]actions.PreventiveTreatmentInput, *web.Response) {
+	inputs := make([]actions.PreventiveTreatmentInput, 0, len(form.PreventiveTreatments))
+	defaultDate := date.Of(consultedAt.In(services.From(r).Location))
+
+	for _, item := range form.PreventiveTreatments {
+		applicationDate := defaultDate
+		if item.ApplicationDate != nil {
+			applicationDate = *item.ApplicationDate
+			if applicationDate.After(date.TodayIn(r, services.From(r).Location)) {
+				return nil, web.Invalid("preventive_treatments", mensajes.FechaAplicacionFutura)
+			}
+		}
+		if item.LotExpirationDate != nil && item.LotExpirationDate.Before(applicationDate) {
+			return nil, web.Invalid("preventive_treatments", mensajes.LoteVencimientoMenor)
+		}
+		if item.NextDoseDate != nil && !item.NextDoseDate.After(applicationDate) {
+			return nil, web.Invalid("preventive_treatments", mensajes.ProximaDosisMayor)
+		}
+
+		inputs = append(inputs, actions.PreventiveTreatmentInput{
+			PetID:             petID,
+			VeterinarianID:    veterinarian.ID,
+			Type:              item.Type,
+			BiologicalName:    item.BiologicalName,
+			Laboratory:        item.Laboratory,
+			Lot:               item.Lot,
+			ProductID:         item.ProductID,
+			ApplicationDate:   applicationDate,
+			LotExpirationDate: item.LotExpirationDate,
+			NextDoseDate:      item.NextDoseDate,
+			AdministeredDose:  item.AdministeredDose,
+			Notes:             item.Notes,
+		})
+	}
+
+	return inputs, nil
+}
+
+func containsProductID(ids []uuid.UUID, id uuid.UUID) bool {
+	for _, candidate := range ids {
+		if candidate == id {
+			return true
+		}
+	}
+
+	return false
+}
+
 func loadProducts(ctx context.Context, ids []uuid.UUID) ([]models.Product, error) {
 	if len(ids) == 0 {
 		return []models.Product{}, nil
@@ -652,7 +842,7 @@ func loadProducts(ctx context.Context, ids []uuid.UUID) ([]models.Product, error
 
 func loadConsultation(ctx context.Context, id uuid.UUID) (models.Consultation, error) {
 	return model.Query[models.Consultation]().
-		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "appointment", "products", "products.product").
+		With("pet", "pet.owner", "veterinarian", "veterinarian.user", "appointment", "products", "products.product", "preventive_treatments", "preventive_treatments.product").
 		WhereEq("id", id).
 		First(ctx)
 }

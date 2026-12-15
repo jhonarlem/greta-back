@@ -42,6 +42,8 @@ tags:
     description: Vacunas, desparasitaciones y alertas
   - name: Sales
     description: Ventas, anulación y devoluciones
+  - name: ClinicSettings
+    description: Configuración de la clínica (solo admin escribe)
   - name: System
     description: Versión y documentación
 security:
@@ -249,7 +251,7 @@ paths:
       tags: [Users]
       operationId: destroyUser
       summary: Desactivar usuario
-      description: Solo admin. No borra físicamente; pone `active` en false. Un admin no puede desactivarse a sí mismo.
+      description: Solo admin. No borra físicamente; pone `is_active` en false y revoca sus tokens. Un admin no puede desactivarse a sí mismo.
       responses:
         '204':
           description: Usuario desactivado
@@ -1236,10 +1238,6 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/SaleStatus'
-        - name: payment_type
-          in: query
-          schema:
-            $ref: '#/components/schemas/SalePaymentType'
         - name: electronic_status
           in: query
           schema:
@@ -1437,6 +1435,51 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /settings:
+    get:
+      tags: [ClinicSettings]
+      operationId: showClinicSettings
+      summary: Ver configuración de la clínica
+      description: Cualquier usuario autenticado puede leerla.
+      responses:
+        '200':
+          description: Configuración
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ClinicSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [ClinicSettings]
+      operationId: updateClinicSettings
+      summary: Actualizar configuración de la clínica
+      description: Solo admin. Se envían solo los campos que cambian.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClinicSettingsUpdate'
+      responses:
+        '200':
+          description: Configuración actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ClinicSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
     bearerAuth:
@@ -1612,7 +1655,7 @@ components:
       enum: [unidad, caja, frasco, bolsa, kilo, litro, dosis, sesion]
     TaxType:
       type: string
-      enum: [exento, gravado]
+      enum: [exento, excluido, gravado]
     PaymentMethod:
       type: string
       enum: [efectivo, transferencia, tarjeta, nequi, daviplata, otro]
@@ -1624,10 +1667,7 @@ components:
       enum: [pagado, anulado]
     ElectronicStatus:
       type: string
-      enum: [no_enviada, pendiente, enviada, aceptada, rechazada, anulada]
-    SaleItemType:
-      type: string
-      enum: [producto, servicio]
+      enum: [no_aplica, no_enviada, pendiente, enviada, aceptada, rechazada, anulada]
     PreventiveTreatmentType:
       type: string
       enum: [vacuna, desparasitacion, otro]
@@ -1681,7 +1721,7 @@ components:
           nullable: true
         role:
           $ref: '#/components/schemas/Role'
-        active:
+        is_active:
           type: boolean
         created_at:
           type: string
@@ -1689,7 +1729,7 @@ components:
         updated_at:
           type: string
           format: date-time
-      required: [id, name, email, role, active, created_at, updated_at]
+      required: [id, name, email, role, is_active, created_at, updated_at]
     UserStore:
       type: object
       properties:
@@ -1706,7 +1746,7 @@ components:
           format: password
         role:
           $ref: '#/components/schemas/Role'
-        active:
+        is_active:
           type: boolean
           default: true
       required: [name, email, password, password_confirmation, role]
@@ -1720,7 +1760,7 @@ components:
           format: email
         role:
           $ref: '#/components/schemas/Role'
-        active:
+        is_active:
           type: boolean
     PasswordUpdate:
       type: object
@@ -2416,6 +2456,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConsultationProductInput'
+        preventive_treatments:
+          type: array
+          description: Tratamientos preventivos opcionales para no duplicar la captura cuando se vacuna en consulta.
+          items:
+            $ref: '#/components/schemas/PreventiveTreatmentInput'
       required: [pet_id, reason, diagnosis]
     PreventiveTreatment:
       type: object
@@ -2442,6 +2487,12 @@ components:
           format: uuid
         veterinarian_name:
           type: string
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+        product_name:
+          type: string
         type:
           $ref: '#/components/schemas/PreventiveTreatmentType'
         biological_name:
@@ -2451,6 +2502,10 @@ components:
           nullable: true
         lot:
           type: string
+          nullable: true
+        lot_expiration_date:
+          type: string
+          format: date
           nullable: true
         application_date:
           type: string
@@ -2488,14 +2543,27 @@ components:
           nullable: true
         type:
           $ref: '#/components/schemas/PreventiveTreatmentType'
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Con producto se completa el biológico con el nombre del producto y se descuenta una dosis del inventario.
+            Sin producto el biológico va como texto y no toca el inventario.
         biological_name:
           type: string
+          description: Obligatorio cuando no se envía product_id.
         laboratory:
           type: string
           nullable: true
         lot:
           type: string
           nullable: true
+        lot_expiration_date:
+          type: string
+          format: date
+          nullable: true
+          description: Debe ser mayor o igual que application_date.
         application_date:
           type: string
           format: date
@@ -2509,7 +2577,48 @@ components:
         notes:
           type: string
           nullable: true
-      required: [pet_id, type, biological_name, application_date]
+      required: [pet_id, type, application_date]
+    PreventiveTreatmentInput:
+      type: object
+      description: Preventivo opcional dentro de POST /consultations. Sin application_date queda la fecha de la consulta.
+      properties:
+        type:
+          $ref: '#/components/schemas/PreventiveTreatmentType'
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+        biological_name:
+          type: string
+          nullable: true
+          description: Obligatorio cuando no se envía product_id.
+        laboratory:
+          type: string
+          nullable: true
+          description: Obligatorio para vacunas.
+        lot:
+          type: string
+          nullable: true
+          description: Obligatorio para vacunas.
+        application_date:
+          type: string
+          format: date
+          nullable: true
+        lot_expiration_date:
+          type: string
+          format: date
+          nullable: true
+        next_dose_date:
+          type: string
+          format: date
+          nullable: true
+        administered_dose:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required: [type]
     PreventiveAlert:
       type: object
       properties:
@@ -2710,7 +2819,9 @@ components:
       type: object
       description: |
         Si viene `consultation_id` se ignora `items` y el cliente sale de la consulta.
-        Si no viene, se usa `owner_id` o los datos del cliente ocasional.
+        Si no viene `owner_id`, la venta queda al tercero CONSUMIDOR FINAL.
+        Con `is_electronic` en true la clínica debe tener la facturación electrónica habilitada
+        y la venta toma su consecutivo de la secuencia electrónica.
       properties:
         consultation_id:
           type: string
@@ -2720,39 +2831,14 @@ components:
           type: string
           format: uuid
           nullable: true
-        customer_name:
+        is_electronic:
+          type: boolean
+          default: false
+        due_date:
           type: string
+          format: date
           nullable: true
-        customer_document_type:
-          type: string
-          allOf:
-            - $ref: '#/components/schemas/DocumentType'
-          nullable: true
-        customer_document_number:
-          type: string
-          nullable: true
-        customer_dv:
-          type: integer
-          nullable: true
-        customer_email:
-          type: string
-          format: email
-          nullable: true
-        customer_address:
-          type: string
-          nullable: true
-        customer_phone:
-          type: string
-          nullable: true
-        customer_municipality_code:
-          type: string
-          nullable: true
-        customer_legal_organization:
-          type: string
-          nullable: true
-        customer_tribute:
-          type: string
-          nullable: true
+          description: Fecha de vencimiento para ventas a crédito. Solo para ventas electrónicas.
         items:
           type: array
           items:
@@ -2778,15 +2864,13 @@ components:
         id:
           type: string
           format: uuid
-        type:
-          $ref: '#/components/schemas/SaleItemType'
         product_id:
           type: string
           format: uuid
-          nullable: true
+        product_name:
+          type: string
         sku:
           type: string
-          nullable: true
         description:
           type: string
         quantity:
@@ -2865,7 +2949,7 @@ components:
           format: uuid
         consecutive_number:
           type: string
-          example: FACT-0015
+          example: POS-0001
         consultation_id:
           type: string
           format: uuid
@@ -2879,40 +2963,25 @@ components:
         owner_id:
           type: string
           format: uuid
-          nullable: true
-        customer_name:
-          type: string
-          nullable: true
-        customer_document_type:
-          type: string
-          allOf:
-            - $ref: '#/components/schemas/DocumentType'
-          nullable: true
-        customer_document_number:
-          type: string
-          nullable: true
-        customer_dv:
-          type: integer
-          nullable: true
-        customer_email:
-          type: string
-          format: email
-          nullable: true
-        customer_address:
-          type: string
-          nullable: true
-        customer_phone:
-          type: string
-          nullable: true
-        customer_municipality_code:
-          type: string
-          nullable: true
-        customer_legal_organization:
-          type: string
-          nullable: true
-        customer_tribute:
-          type: string
-          nullable: true
+        owner:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            document_type:
+              $ref: '#/components/schemas/DocumentType'
+            document_number:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+              nullable: true
+            phone:
+              type: string
+            address:
+              type: string
         issued_by_user_id:
           type: string
           format: uuid
@@ -2921,38 +2990,26 @@ components:
         status:
           $ref: '#/components/schemas/SaleStatus'
         payment_type:
-          $ref: '#/components/schemas/SalePaymentType'
-        subtotal:
-          type: integer
-          format: int64
-        discount_total:
-          type: integer
-          format: int64
-        tax_total:
-          type: integer
-          format: int64
-        total:
-          type: integer
-          format: int64
-        refunded_total:
-          type: integer
-          format: int64
+          allOf:
+            - $ref: '#/components/schemas/SalePaymentType'
+          description: Se deduce de los pagos; un solo medio conserva su tipo y varios medios quedan como mixto.
+        is_electronic:
+          type: boolean
         electronic_status:
           $ref: '#/components/schemas/ElectronicStatus'
-        electronic_number:
-          type: string
-          nullable: true
         reference_code:
           type: string
           nullable: true
-        factus_id:
-          type: integer
-          format: int64
+        electronic_number:
+          type: string
           nullable: true
         cufe:
           type: string
           nullable: true
         qr_code_value:
+          type: string
+          nullable: true
+        public_url:
           type: string
           nullable: true
         electronic_error:
@@ -2968,6 +3025,25 @@ components:
           type: string
           format: date-time
           nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        subtotal:
+          type: integer
+          format: int64
+        discount_total:
+          type: integer
+          format: int64
+        tax_total:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        refunded_total:
+          type: integer
+          format: int64
         voided_by_user_id:
           type: string
           format: uuid
@@ -3002,7 +3078,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SaleReturnSummary'
-      required: [id, consecutive_number, issued_by_user_id, status, payment_type, subtotal, discount_total, tax_total, total, electronic_status, electronic_attempts, items, payments, returns]
+      required: [id, consecutive_number, owner_id, issued_by_user_id, status, is_electronic, electronic_status, subtotal, discount_total, tax_total, total, electronic_attempts, items, payments, returns]
     SaleReturnItemInput:
       type: object
       properties:
@@ -3026,6 +3102,7 @@ components:
       required: [reason, items]
     SaleReturnItem:
       type: object
+      description: El precio el descuento y los impuestos quedan congelados en la línea original de la venta.
       properties:
         id:
           type: string
@@ -3033,9 +3110,11 @@ components:
         sale_item_id:
           type: string
           format: uuid
+        product_id:
+          type: string
+          format: uuid
         sku:
           type: string
-          nullable: true
         description:
           type: string
         quantity:
@@ -3046,8 +3125,6 @@ components:
         discount:
           type: integer
           format: int64
-        discount_rate:
-          type: string
         tax_type:
           $ref: '#/components/schemas/TaxType'
         tax_rate:
@@ -3069,10 +3146,13 @@ components:
           format: uuid
         consecutive_number:
           type: string
-          example: DEV-0001
+          example: NC-0001
         reference_code:
           type: string
-          example: NC-6eece84f7ad0
+          nullable: true
+          description: Solo para notas crédito electrónicas.
+        is_electronic:
+          type: boolean
         sale_id:
           type: string
           format: uuid
@@ -3111,14 +3191,13 @@ components:
         electronic_number:
           type: string
           nullable: true
-        factus_id:
-          type: integer
-          format: int64
-          nullable: true
         cufe:
           type: string
           nullable: true
         qr_code_value:
+          type: string
+          nullable: true
+        public_url:
           type: string
           nullable: true
         electronic_error:
@@ -3149,7 +3228,101 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SaleReturnItem'
-      required: [id, consecutive_number, reference_code, sale_id, reason, refund_method, refund_subtotal, refund_discount_total, refund_tax_total, refund_total, correction_concept_code, customization_id, electronic_status, electronic_attempts, processed_by_user_id, items]
+      required: [id, consecutive_number, sale_id, reason, refund_method, refund_subtotal, refund_discount_total, refund_tax_total, refund_total, is_electronic, electronic_status, correction_concept_code, customization_id, electronic_attempts, processed_by_user_id, items]
+    ClinicSettings:
+      type: object
+      description: Registro singleton con los datos de la veterinaria y su modo de facturación.
+      properties:
+        business_name:
+          type: string
+        trade_name:
+          type: string
+          nullable: true
+        nit:
+          type: string
+        dv:
+          type: integer
+          nullable: true
+        economic_activity:
+          type: string
+          nullable: true
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        municipality_id:
+          type: string
+          format: uuid
+        municipality_label:
+          type: string
+          example: Neiva - Huila
+        logo_url:
+          type: string
+          nullable: true
+        is_electronic_invoicing_enabled:
+          type: boolean
+        factus_numbering_range_id:
+          type: integer
+          nullable: true
+        factus_credit_note_range_id:
+          type: integer
+          nullable: true
+        pos_prefix:
+          type: string
+          example: POS
+        electronic_prefix:
+          type: string
+          example: FE
+        return_prefix:
+          type: string
+          example: NC
+      required: [business_name, nit, address, phone, email, municipality_id, is_electronic_invoicing_enabled, pos_prefix, electronic_prefix, return_prefix]
+    ClinicSettingsUpdate:
+      type: object
+      properties:
+        business_name:
+          type: string
+        trade_name:
+          type: string
+          nullable: true
+        nit:
+          type: string
+        dv:
+          type: integer
+          nullable: true
+        economic_activity:
+          type: string
+          nullable: true
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        municipality_id:
+          type: string
+          format: uuid
+        logo_url:
+          type: string
+          nullable: true
+        is_electronic_invoicing_enabled:
+          type: boolean
+        factus_numbering_range_id:
+          type: integer
+          nullable: true
+        factus_credit_note_range_id:
+          type: integer
+          nullable: true
+        pos_prefix:
+          type: string
+        electronic_prefix:
+          type: string
+        return_prefix:
+          type: string
     Version:
       type: object
       properties:
