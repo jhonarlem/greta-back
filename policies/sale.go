@@ -41,7 +41,7 @@ func ViewSale(sale *models.Sale) auth.Ability[models.User] {
 		if err != nil {
 			return err
 		}
-		if owner == nil || sale.OwnerID == nil || *sale.OwnerID != owner.ID {
+		if owner == nil || sale.OwnerID != owner.ID {
 			return auth.DenyAsNotFound()
 		}
 

@@ -33,3 +33,17 @@ func Supplier(_ *factory.Faker, party *models.ThirdParty) {
 func Employee(_ *factory.Faker, party *models.ThirdParty) {
 	party.IsEmployee = true
 }
+
+// ConsumidorFinal deja el tercero por defecto para las ventas de mostrador
+func ConsumidorFinal(_ *factory.Faker, party *models.ThirdParty) {
+	party.IsOwner = true
+	party.IsSupplier = false
+	party.IsEmployee = false
+	party.DocumentType = models.DocumentCC
+	party.DocumentNumber = "222222222222"
+	party.DV = nil
+	party.Name = "CONSUMIDOR FINAL"
+	party.Email = nil
+	party.Cellphone = "0000000000"
+	party.Street = "SIN DIRECCION"
+}

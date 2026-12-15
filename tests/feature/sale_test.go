@@ -26,10 +26,10 @@ func TestSaleFactoryCreatesARecord(t *testing.T) {
 	if sale.Status != models.SalePagado {
 		t.Fatalf("se esperaba estado pagado y llego %s", sale.Status)
 	}
-	if sale.ElectronicStatus != models.ElectronicNoEnviada {
-		t.Fatalf("se esperaba no_enviada y llego %s", sale.ElectronicStatus)
+	if sale.ElectronicStatus != models.ElectronicNoAplica {
+		t.Fatalf("se esperaba no_aplica y llego %s", sale.ElectronicStatus)
 	}
-	if sale.OwnerID == nil || sale.IssuedByUserID == uuid.Nil() {
+	if sale.OwnerID == uuid.Nil() || sale.IssuedByUserID == uuid.Nil() {
 		t.Fatal("la venta quedo sin propietario o sin emisor")
 	}
 }

@@ -10,6 +10,7 @@ import (
 // La venta no se edita ni se borra
 func TestSalesAreImmutable(t *testing.T) {
 	client := tests.New(t)
+	clinicSettings(t, client)
 	token := adminToken(t, client)
 	sale := client.Create(factories.Sale)
 	path := "/api/v1/sales/" + sale.ID.String()

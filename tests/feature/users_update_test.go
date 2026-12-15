@@ -18,23 +18,23 @@ func TestAdminsCanUpdateUsers(t *testing.T) {
 
 	client.WithToken(token).
 		PatchJSON("/api/v1/users/"+user.ID.String(), map[string]any{
-			"name":   "usuario actualizado",
-			"email":  "ACTUALIZADO@GRETA.COM",
-			"role":   "veterinario",
-			"active": false,
+			"name":      "usuario actualizado",
+			"email":     "ACTUALIZADO@GRETA.COM",
+			"role":      "veterinario",
+			"is_active": false,
 		}).
 		AssertOK().
 		AssertJSONPath("data.name", "USUARIO ACTUALIZADO").
 		AssertJSONPath("data.email", "actualizado@greta.com").
 		AssertJSONPath("data.role", "veterinario").
-		AssertJSONPath("data.active", false)
+		AssertJSONPath("data.is_active", false)
 
 	client.AssertDatabaseHas("users", db.Values{
-		"id":     user.ID,
-		"name":   "USUARIO ACTUALIZADO",
-		"email":  "actualizado@greta.com",
-		"role":   "veterinario",
-		"active": false,
+		"id":        user.ID,
+		"name":      "USUARIO ACTUALIZADO",
+		"email":     "actualizado@greta.com",
+		"role":      "veterinario",
+		"is_active": false,
 	})
 }
 
@@ -52,7 +52,7 @@ func TestUsersUpdateKeepsOmittedFields(t *testing.T) {
 		AssertJSONPath("data.name", "SOLO EL NOMBRE").
 		AssertJSONPath("data.email", user.Email).
 		AssertJSONPath("data.role", string(user.Role)).
-		AssertJSONPath("data.active", user.Active)
+		AssertJSONPath("data.is_active", user.IsActive)
 }
 
 // Un usuario inactivo se puede volver a activar con el mismo PATCH
@@ -63,10 +63,10 @@ func TestAdminsCanReactivateUsers(t *testing.T) {
 
 	client.WithToken(token).
 		PatchJSON("/api/v1/users/"+user.ID.String(), map[string]any{
-			"active": true,
+			"is_active": true,
 		}).
 		AssertOK().
-		AssertJSONPath("data.active", true)
+		AssertJSONPath("data.is_active", true)
 
 	client.PostJSON("/api/v1/auth/login", map[string]any{
 		"email":    user.Email,

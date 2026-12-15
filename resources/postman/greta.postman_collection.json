@@ -361,7 +361,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"USUARIO POSTMAN\",\n  \"email\": \"postman.{{$randomInt}}@greta.com\",\n  \"password\": \"{{testPassword}}\",\n  \"password_confirmation\": \"{{testPassword}}\",\n  \"role\": \"veterinario\",\n  \"active\": true\n}",
+              "raw": "{\n  \"name\": \"USUARIO POSTMAN\",\n  \"email\": \"postman.{{$randomInt}}@greta.com\",\n  \"password\": \"{{testPassword}}\",\n  \"password_confirmation\": \"{{testPassword}}\",\n  \"role\": \"veterinario\",\n  \"is_active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -436,7 +436,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"USUARIO EN MINUSCULA\",\n  \"email\": \"mayus@greta.com\",\n  \"role\": \"propietario\",\n  \"active\": true\n}",
+              "raw": "{\n  \"name\": \"USUARIO EN MINUSCULA\",\n  \"email\": \"mayus@greta.com\",\n  \"role\": \"propietario\",\n  \"is_active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -636,7 +636,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"is_owner\": \"true\"\n}",
+              "raw": "{\n  \"specialty\": \"CIRUGIA GENERAL\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1120,7 +1120,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"is_owner\": \"true\"\n}",
+              "raw": "{\n  \"status\": \"cancelada\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1173,7 +1173,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"appointment_id\": \"{{appointment}}\",\n  \"pet_id\": \"{{pet}}\",\n  \"veterinarian_id\": \"{{veterinarian}}\",\n  \"consulted_at\": \"2026-12-22T10:00:00-05:00\",\n  \"weight_kg\": 12.5,\n  \"temperature_c\": 38.5,\n  \"heart_rate\": 90,\n  \"respiratory_rate\": 20,\n  \"reason\": \"CONSULTA GENERAL\",\n  \"symptoms\": \"SIN SINTOMAS\",\n  \"diagnosis\": \"PACIENTE SANO\",\n  \"treatment\": \"NINGUNO\",\n  \"observations\": \"SIN NOVEDAD\",\n  \"products\": [\n    {\n      \"product_id\": \"{{product}}\",\n      \"quantity\": 1,\n      \"administration_route\": \"SUBCUTANEA\"\n    }\n  ]\n}",
+              "raw": "{\n  \"appointment_id\": \"{{appointment}}\",\n  \"pet_id\": \"{{pet}}\",\n  \"veterinarian_id\": \"{{veterinarian}}\",\n  \"consulted_at\": \"2026-12-22T10:00:00-05:00\",\n  \"weight_kg\": 12.5,\n  \"temperature_c\": 38.5,\n  \"heart_rate\": 90,\n  \"respiratory_rate\": 20,\n  \"reason\": \"CONSULTA GENERAL\",\n  \"symptoms\": \"SIN SINTOMAS\",\n  \"diagnosis\": \"PACIENTE SANO\",\n  \"treatment\": \"NINGUNO\",\n  \"observations\": \"SIN NOVEDAD\",\n  \"products\": [\n    {\n      \"product_id\": \"{{product}}\",\n      \"quantity\": 1,\n      \"administration_route\": \"SUBCUTANEA\"\n    }\n  ],\n  \"preventive_treatments\": [\n    {\n      \"type\": \"vacuna\",\n      \"product_id\": \"{{product}}\",\n      \"lot\": \"RAB-2026-12\",\n      \"laboratory\": \"MSD\",\n      \"lot_expiration_date\": \"2027-12-22\",\n      \"next_dose_date\": \"2027-12-23\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1286,7 +1286,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pet_id\": \"{{pet}}\",\n  \"consultation_id\": null,\n  \"veterinarian_id\": \"{{veterinarian}}\",\n  \"type\": \"vacuna\",\n  \"biological_name\": \"VACUNA ANTIRRABICA\",\n  \"laboratory\": \"MSD\",\n  \"lot\": \"RAB-2026-12\",\n  \"application_date\": \"2026-12-08\",\n  \"next_dose_date\": \"2027-12-08\",\n  \"administered_dose\": \"1 ML\",\n  \"notes\": \"SIN REACCIONES\"\n}",
+              "raw": "{\n  \"pet_id\": \"{{pet}}\",\n  \"consultation_id\": null,\n  \"veterinarian_id\": \"{{veterinarian}}\",\n  \"type\": \"vacuna\",\n  \"product_id\": \"{{product}}\",\n  \"biological_name\": null,\n  \"laboratory\": \"MSD\",\n  \"lot\": \"RAB-2026-12\",\n  \"lot_expiration_date\": \"2027-12-08\",\n  \"application_date\": \"2026-12-08\",\n  \"next_dose_date\": \"2027-12-08\",\n  \"administered_dose\": \"1 ML\",\n  \"notes\": \"SIN REACCIONES\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1373,7 +1373,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"owner_id\": \"{{thirdParty}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product}}\",\n      \"quantity\": 1,\n      \"discount\": 0\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"efectivo\",\n      \"amount\": {{productPrice}},\n      \"received\": {{productPrice}}\n    }\n  ]\n}",
+              "raw": "{\n  \"owner_id\": \"{{thirdParty}}\",\n  \"is_electronic\": false,\n  \"items\": [\n    {\n      \"product_id\": \"{{product}}\",\n      \"quantity\": 1,\n      \"discount\": 0\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"efectivo\",\n      \"amount\": {{productPrice}},\n      \"received\": {{productPrice}}\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1550,6 +1550,60 @@
                 "{{saleReturn}}"
               ]
             }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Configuración",
+      "item": [
+        {
+          "name": "Ver configuración",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "description": "Configuración de la clínica: datos de la veterinaria, facturación electrónica y prefijos de consecutivos."
+          },
+          "response": []
+        },
+        {
+          "name": "Editar configuración",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trade_name\": \"GRETA\",\n  \"is_electronic_invoicing_enabled\": true,\n  \"pos_prefix\": \"POS\",\n  \"electronic_prefix\": \"FE\",\n  \"return_prefix\": \"NC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings"
+              ]
+            },
+            "description": "Actualiza la configuración de la clínica. Solo el administrador."
           },
           "response": []
         }

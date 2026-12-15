@@ -10,71 +10,58 @@ import (
 )
 
 // El seeder deja diez ventas de ejemplo sin duplicar
+// Nueve quedan en el POS y una es electronica para probar el modo hibrido
 func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	client := tests.New(t)
 
+	resetSaleSequences(t, client)
 	client.Seed("sales").Seed("sales")
 
 	client.AssertDatabaseCount("sales", 10)
 	client.AssertDatabaseCount("sale_items", 11)
 	client.AssertDatabaseCount("sale_payments", 11)
-	client.AssertDatabaseCount("sale_counters", 1)
 
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number":         "FACT-0001",
-		"status":                     "pagado",
-		"payment_type":               "efectivo",
-		"subtotal":                   30000,
-		"tax_total":                  0,
-		"total":                      30000,
-		"electronic_status":          "no_enviada",
-		"customer_name":              "JUAN PEREZ",
-		"customer_document_number":   "1020304050",
-		"customer_municipality_code": "41001",
+		"consecutive_number": "POS-0001",
+		"status":             "pagado",
+		"subtotal":           30000,
+		"tax_total":          0,
+		"total":              30000,
+		"is_electronic":      false,
+		"electronic_status":  "no_aplica",
 	})
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number": "FACT-0002",
-		"payment_type":       "tarjeta",
-		"total":              38000,
-	})
-	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number": "FACT-0003",
+		"consecutive_number": "POS-0003",
 		"status":             "anulado",
-		"payment_type":       "transferencia",
 		"total":              12000,
 		"void_reason":        "PRUEBA DE ANULACION",
 	})
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number": "FACT-0004",
-		"payment_type":       "efectivo",
+		"consecutive_number": "POS-0004",
 		"discount_total":     5000,
 		"subtotal":           100840,
 		"tax_total":          19160,
 		"total":              120000,
 	})
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number":         "FACT-0006",
-		"payment_type":               "tarjeta",
-		"total":                      35000,
-		"customer_name":              "CONSUMIDOR FINAL",
-		"customer_document_number":   "222222222222",
-		"customer_municipality_code": "41676",
+		"consecutive_number": "FE-0001",
+		"is_electronic":      true,
+		"electronic_status":  "no_enviada",
+		"reference_code":     "FE-0001",
+		"total":              35000,
 	})
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number": "FACT-0007",
-		"payment_type":       "mixto",
+		"consecutive_number": "POS-0006",
 		"total":              44000,
 	})
 	client.AssertDatabaseHas("sales", db.Values{
-		"consecutive_number": "FACT-0010",
-		"payment_type":       "tarjeta",
+		"consecutive_number": "POS-0009",
 		"subtotal":           57563,
 		"tax_total":          1437,
 		"total":              59000,
 	})
 
 	client.AssertDatabaseHas("sale_items", db.Values{
-		"sku":        "VAC-POLIVALENTE",
 		"unit_price": 30000,
 		"tax_type":   "exento",
 		"tax_rate":   0,
@@ -83,7 +70,6 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 		"total":      30000,
 	})
 	client.AssertDatabaseHas("sale_items", db.Values{
-		"sku":           "ALIMENTO-ADULTO-15",
 		"discount":      5000,
 		"unit_price":    125000,
 		"tax_type":      "gravado",
@@ -109,9 +95,9 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 		"amount":    12000,
 		"reference": "TRF-0001",
 	})
-	client.AssertDatabaseHas("sale_counters", db.Values{
-		"id":          1,
-		"last_number": 10,
+
+	client.AssertDatabaseHas("clinic_settings", db.Values{
+		"business_name": "VETERINARIA GRETA",
 	})
 
 	client.AssertDatabaseHas("products", db.Values{

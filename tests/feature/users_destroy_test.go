@@ -20,13 +20,23 @@ func TestAdminsCanDeactivateUsers(t *testing.T) {
 		Delete("/api/v1/users/" + user.ID.String()).
 		AssertNoContent()
 
-	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "active": false})
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "is_active": false})
 
 	client.PostJSON("/api/v1/auth/login", map[string]any{
 		"email":    user.Email,
 		"password": "password",
 	}).AssertForbidden().
 		AssertJSONPath("message", "El usuario está inactivo")
+
+	// Ademas de desactivarlo el DELETE revoca sus tokens activos
+	userToken, _, err := actions.IssueToken(client.Context(), &user, "test")
+	if err != nil {
+		t.Fatalf("no se pudo crear el token: %v", err)
+	}
+
+	client.WithToken(userToken).
+		GetJSON("/api/v1/auth/me").
+		AssertUnauthorized()
 }
 
 // Un admin no puede desactivarse a si mismo

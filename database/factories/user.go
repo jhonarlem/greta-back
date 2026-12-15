@@ -15,7 +15,7 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 		EmailVerifiedAt: new(fake.Now()),
 		Password:        fake.Password(),
 		Role:            models.RolePropietario,
-		Active:          true,
+		IsActive:        true,
 	}
 })
 
@@ -28,7 +28,7 @@ func Veterinario(_ *factory.Faker, user *models.User) {
 }
 
 func Inactive(_ *factory.Faker, user *models.User) {
-	user.Active = false
+	user.IsActive = false
 }
 
 func Unverified(_ *factory.Faker, user *models.User) {

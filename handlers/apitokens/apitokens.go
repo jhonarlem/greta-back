@@ -35,7 +35,7 @@ func User(r *web.Request) (*models.User, error) {
 	if token.RevokedAt != nil || !now.Before(token.ExpiresAt) {
 		return nil, nil
 	}
-	if token.User == nil || !token.User.Active {
+	if token.User == nil || !token.User.IsActive {
 		return nil, nil
 	}
 

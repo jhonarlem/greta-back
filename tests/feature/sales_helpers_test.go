@@ -3,6 +3,7 @@ package feature_test
 import (
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -10,6 +11,41 @@ import (
 	"app/database/factories"
 	"app/models"
 )
+
+// resetSaleSequences vuelve las secuencias de consecutivos a uno
+// El truncate de las pruebas no reinicia las secuencias
+func resetSaleSequences(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+
+	for _, sequence := range []string{"pos_sale_consecutive_seq", "electronic_sale_consecutive_seq", "sale_return_consecutive_seq"} {
+		if _, err := db.Exec(client.Context(), "alter sequence "+sequence+" restart with 1"); err != nil {
+			t.Fatalf("no se pudo reiniciar la secuencia %s: %v", sequence, err)
+		}
+	}
+}
+
+// clinicSettings deja lista la configuracion singleton que necesitan las ventas
+// Tambien deja el CONSUMIDOR FINAL para las ventas sin cliente registrado
+func clinicSettings(t *testing.T, client *laraveltest.Client) models.ClinicSetting {
+	t.Helper()
+
+	resetSaleSequences(t, client)
+
+	client.Create(factories.ThirdParty.State(factories.ConsumidorFinal))
+
+	return client.Create(factories.ClinicSetting)
+}
+
+// electronicClinicSettings deja la configuracion con Factus habilitado
+func electronicClinicSettings(t *testing.T, client *laraveltest.Client) models.ClinicSetting {
+	t.Helper()
+
+	resetSaleSequences(t, client)
+
+	client.Create(factories.ThirdParty.State(factories.ConsumidorFinal))
+
+	return client.Create(factories.ClinicSetting.State(factories.ElectronicClinicSetting))
+}
 
 func saleProduct(
 	t *testing.T,
@@ -123,18 +159,15 @@ func directSalePayload(ownerID, productID string, quantity float64, payments ...
 	}
 }
 
-func walkInSalePayload(customerName, productID string, quantity float64, payments ...map[string]any) map[string]any {
+// Sin owner_id la venta queda al CONSUMIDOR FINAL del seeder
+func walkInSalePayload(productID string, quantity float64, payments ...map[string]any) map[string]any {
 	list := make([]any, 0, len(payments))
 	for _, payment := range payments {
 		list = append(list, payment)
 	}
 
 	return map[string]any{
-		"customer_name":            customerName,
-		"customer_document_type":   "CC",
-		"customer_document_number": "1020304051",
-		"customer_email":           "ocasional@example.com",
-		"items":                    []any{directSaleItem(productID, quantity, 0)},
-		"payments":                 list,
+		"items":    []any{directSaleItem(productID, quantity, 0)},
+		"payments": list,
 	}
 }

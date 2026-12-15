@@ -8,7 +8,19 @@ import (
 
 	"app/database/factories"
 	"app/models"
+	"app/tests"
 )
+
+// appointmentClient fija el reloj a las 9 de la manana en Bogota
+// Las pruebas usan citas a las 10 de la manana del 2026-12-15 sin depender de la fecha real
+func appointmentClient(t *testing.T) *laraveltest.Client {
+	t.Helper()
+
+	client := tests.New(t)
+	client.TravelTo(time.Date(2026, 12, 15, 14, 0, 0, 0, time.UTC))
+
+	return client
+}
 
 func appointmentPayload(petID, veterinarianID, startAt, endAt string) map[string]any {
 	return map[string]any{

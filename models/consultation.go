@@ -28,10 +28,11 @@ type Consultation struct {
 	CreatedAt       time.Time        `json:"created_at"`
 	UpdatedAt       time.Time        `json:"updated_at"`
 
-	Appointment  *Appointment          `json:"appointment,omitzero" model:"belongs_to"`
-	Pet          *Pet                  `json:"pet,omitzero" model:"belongs_to"`
-	Veterinarian *Veterinarian         `json:"veterinarian,omitzero" model:"belongs_to"`
-	Products     []ConsultationProduct `json:"products,omitzero" model:"has_many"`
+	Appointment          *Appointment          `json:"appointment,omitzero" model:"belongs_to"`
+	Pet                  *Pet                  `json:"pet,omitzero" model:"belongs_to"`
+	Veterinarian         *Veterinarian         `json:"veterinarian,omitzero" model:"belongs_to"`
+	Products             []ConsultationProduct `json:"products,omitzero" model:"has_many"`
+	PreventiveTreatments []PreventiveTreatment `json:"preventive_treatments,omitzero" model:"has_many"`
 }
 
 func (Consultation) TableName() string {

@@ -96,7 +96,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 		).Invalid(mensajes.PrecioEntero).Label("precio de venta"),
 		rule.Field(&f.TaxType,
 			rule.Required.Message(mensajes.Requerido),
-			rule.In(models.TaxExento, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
+			rule.In(models.TaxExento, models.TaxExcluido, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
 		).Label("tipo de IVA"),
 		rule.Field(&f.TaxRate,
 			rule.Min(0).Message(mensajes.TarifaInvalida),
@@ -185,7 +185,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 		).Invalid(mensajes.PrecioEntero).Label("precio de venta"),
 		rule.Field(&f.TaxType,
 			rule.Required.Message(mensajes.Requerido),
-			rule.In(models.TaxExento, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
+			rule.In(models.TaxExento, models.TaxExcluido, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
 		).Label("tipo de IVA"),
 		rule.Field(&f.TaxRate,
 			rule.Min(0).Message(mensajes.TarifaInvalida),
@@ -531,7 +531,7 @@ func validateProductRules(
 		}
 	}
 
-	if taxType == models.TaxExento && taxRate != 0 {
+	if (taxType == models.TaxExento || taxType == models.TaxExcluido) && taxRate != 0 {
 		return web.Abortf(http.StatusUnprocessableEntity, mensajes.ExentoConIva)
 	}
 

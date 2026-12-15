@@ -12,7 +12,7 @@ import (
 func createAPITokensTable(ctx context.Context) error {
 	return schema.Create(ctx, "api_tokens", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
-		table.ForeignUUID("user_id").References("users").CascadeOnDelete()
+		table.ForeignUUID("user_id").References("users").RestrictOnDelete()
 		table.String("name").Default("default")
 		table.String("token_hash").Unique()
 		table.Timestamp("expires_at")

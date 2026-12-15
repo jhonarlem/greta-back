@@ -24,7 +24,7 @@ func TestUsersUseUUIDV7AndDefaultRole(t *testing.T) {
 	if user.Role != models.RolePropietario {
 		t.Fatalf("se esperaba rol propietario y llego %s", user.Role)
 	}
-	if !user.Active {
+	if !user.IsActive {
 		t.Fatal("el usuario deberia quedar activo por defecto")
 	}
 }
@@ -39,7 +39,7 @@ func TestUsersAcceptRoleAndActiveStates(t *testing.T) {
 	}
 
 	inactive := client.Create(factories.User.State(factories.Inactive))
-	if inactive.Active {
+	if inactive.IsActive {
 		t.Fatal("el usuario inactivo quedo activo")
 	}
 }
