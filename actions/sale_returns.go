@@ -142,14 +142,9 @@ func CreateSaleReturn(
 			return models.SaleReturn{}, err
 		}
 
-		settings, err := ClinicSettingsFor(ctx)
-		if err != nil {
-			return models.SaleReturn{}, err
-		}
-
 		isElectronic := sale.IsElectronic
 		saleReturn := models.SaleReturn{
-			ConsecutiveNumber:     sales.ReturnConsecutive(settings.ReturnPrefix, next),
+			ConsecutiveNumber:     sales.ReturnConsecutive(next),
 			SaleID:                sale.ID,
 			Reason:                reason,
 			RefundSubtotal:        refundSubtotal,

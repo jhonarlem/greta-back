@@ -441,6 +441,26 @@ func TestElectronicSalesUseTheElectronicSequence(t *testing.T) {
 		AssertJSONPath("data.consecutive_number", "POS-0001")
 }
 
+// Si la clinica no es responsable de IVA la venta no despeja impuestos
+func TestSalesUseClinicVatResponsibility(t *testing.T) {
+	client := tests.New(t)
+	resetSaleSequences(t, client)
+	client.Create(factories.ThirdParty.State(factories.ConsumidorFinal))
+	client.Create(factories.ClinicSetting.State(factories.NotVatResponsible))
+	_, token, _ := vetWithProfile(t, client)
+	_, _, party := ownerUser(t, client)
+	product := saleProduct(t, client, 10, 30000, models.TaxGravado, 19)
+
+	client.WithToken(token).
+		PostJSON("/api/v1/sales", directSalePayload(party.ID.String(), product.ID.String(), 1, cashPayment(30000, 30000))).
+		AssertCreated().
+		AssertJSONPath("data.subtotal", 30000).
+		AssertJSONPath("data.tax_total", 0).
+		AssertJSONPath("data.total", 30000).
+		AssertJSONPath("data.items.0.base_total", 30000).
+		AssertJSONPath("data.items.0.tax_total", 0)
+}
+
 // La fecha de vencimiento solo aplica para ventas electronicas
 func TestSalesRejectDueDateWithoutElectronicMode(t *testing.T) {
 	client := tests.New(t)

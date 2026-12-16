@@ -7,7 +7,7 @@ import (
 )
 
 // ClinicSettings guarda la configuracion singleton de la veterinaria
-// Decide si la clinica factura electronicamente y de donde salen los prefijos de los consecutivos
+// Incluye los datos fiscales de la empresa y el interruptor de facturacion electronica
 func createClinicSettingsTable(ctx context.Context) error {
 	return schema.Create(ctx, "clinic_settings", func(table *schema.Blueprint) {
 		table.UUID("id").Primary()
@@ -16,17 +16,16 @@ func createClinicSettingsTable(ctx context.Context) error {
 		table.String("nit")
 		table.Integer("dv").Nullable()
 		table.String("economic_activity").Nullable()
+		table.String("organization_type").Default("PERSONA JURIDICA")
+		table.Boolean("is_vat_responsible").Default(false)
+		table.String("registration_code").Nullable()
+		table.JSONB("fiscal_responsibilities").Default(`["R-99-PN"]`)
 		table.String("address")
 		table.String("phone")
 		table.String("email")
 		table.ForeignUUID("municipality_id").References("municipalities").RestrictOnDelete()
 		table.Text("logo_url").Nullable()
 		table.Boolean("is_electronic_invoicing_enabled").Default(false)
-		table.Integer("factus_numbering_range_id").Nullable()
-		table.Integer("factus_credit_note_range_id").Nullable()
-		table.String("pos_prefix").Default("POS")
-		table.String("electronic_prefix").Default("FE")
-		table.String("return_prefix").Default("NC")
 		table.Timestamps()
 	})
 }

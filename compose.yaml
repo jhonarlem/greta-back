@@ -37,7 +37,6 @@ services:
       CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173
       API_TOKEN_TTL_HOURS: "168"
       DOSIS_UMBRAL_DIAS: "30"
-      COMPANY_TAX_RESPONSIBLE: "true"
       PAGINATION_PER_PAGE: "20"
       SEED_ON_START: "true"
     ports:

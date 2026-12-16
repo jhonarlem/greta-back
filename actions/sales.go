@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
-	"app/services"
 	"app/support/sales"
 )
 
@@ -117,15 +116,6 @@ func nextSaleReturnNumber(ctx context.Context) (int, error) {
 	return int(next), nil
 }
 
-// salePrefix decide el prefijo del consecutivo segun el modo de la venta
-func salePrefix(settings models.ClinicSetting, isElectronic bool) string {
-	if isElectronic {
-		return settings.ElectronicPrefix
-	}
-
-	return settings.PosPrefix
-}
-
 // consumidorFinalID resuelve el tercero CONSUMIDOR FINAL para ventas sin cliente
 func consumidorFinalID(ctx context.Context) (uuid.UUID, error) {
 	party, err := model.Query[models.ThirdParty]().
@@ -190,7 +180,12 @@ func CreateSaleFromConsultation(
 			return models.Sale{}, ErrSaleOwner
 		}
 
-		taxResponsible := services.From(ctx).TaxResponsible
+		settings, err := ClinicSettingsFor(ctx)
+		if err != nil {
+			return models.Sale{}, err
+		}
+
+		taxResponsible := settings.IsVatResponsible
 		lines := make([]saleLine, 0, len(consultation.Products))
 		for _, item := range consultation.Products {
 			if item.Product == nil {
@@ -216,6 +211,7 @@ func CreateSaleFromConsultation(
 			user.ID,
 			&consultation.ID,
 			lines,
+			settings,
 			input,
 		)
 	})
@@ -285,7 +281,12 @@ func CreateSaleDirect(
 			byID[product.ID] = product
 		}
 
-		taxResponsible := services.From(ctx).TaxResponsible
+		settings, err := ClinicSettingsFor(ctx)
+		if err != nil {
+			return models.Sale{}, err
+		}
+
+		taxResponsible := settings.IsVatResponsible
 		lines := make([]saleLine, 0, len(items))
 		for _, item := range items {
 			product, ok := byID[item.ProductID]
@@ -310,7 +311,7 @@ func CreateSaleDirect(
 			}
 		}
 
-		sale, err := createSale(ctx, &owner, user.ID, nil, lines, input)
+		sale, err := createSale(ctx, &owner, user.ID, nil, lines, settings, input)
 		if err != nil {
 			return models.Sale{}, err
 		}
@@ -388,6 +389,7 @@ func createSale(
 	issuedByUserID uuid.UUID,
 	consultationID *uuid.UUID,
 	lines []saleLine,
+	settings models.ClinicSetting,
 	input SaleInput,
 ) (models.Sale, error) {
 	var subtotal, discountTotal, taxTotal, total int64
@@ -403,10 +405,6 @@ func createSale(
 		return models.Sale{}, err
 	}
 
-	settings, err := ClinicSettingsFor(ctx)
-	if err != nil {
-		return models.Sale{}, err
-	}
 	if input.IsElectronic && !settings.IsElectronicInvoicingEnabled {
 		return models.Sale{}, ErrSaleElectronicDisabled
 	}
@@ -415,7 +413,7 @@ func createSale(
 	if err != nil {
 		return models.Sale{}, err
 	}
-	consecutive := sales.Consecutive(salePrefix(settings, input.IsElectronic), next)
+	consecutive := sales.Consecutive(input.IsElectronic, next)
 
 	ownerID := owner.ID
 	sale := models.Sale{

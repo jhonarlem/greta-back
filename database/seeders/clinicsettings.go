@@ -4,6 +4,7 @@ import (
 	"context"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -35,8 +36,6 @@ func settings(ctx context.Context) error {
 	dv := 5
 	economicActivity := "ACTIVIDADES VETERINARIAS"
 	electronicEnabled := true
-	numberingRange := 1
-	creditNoteRange := 1
 
 	setting := models.ClinicSetting{
 		BusinessName:                 "VETERINARIA GRETA",
@@ -44,16 +43,14 @@ func settings(ctx context.Context) error {
 		NIT:                          "900123456",
 		DV:                           &dv,
 		EconomicActivity:             &economicActivity,
+		OrganizationType:             models.OrganizationPersonaJuridica,
+		IsVatResponsible:             true,
+		FiscalResponsibilities:       db.NewJSON([]string{models.FiscalResponsibilityNoResponsable}),
 		Address:                      "CALLE 10 # 5-20",
 		Phone:                        "6011234567",
 		Email:                        "contacto@greta.com",
 		MunicipalityID:               municipality.ID,
 		IsElectronicInvoicingEnabled: electronicEnabled,
-		FactusNumberingRangeID:       &numberingRange,
-		FactusCreditNoteRangeID:      &creditNoteRange,
-		PosPrefix:                    "POS",
-		ElectronicPrefix:             "FE",
-		ReturnPrefix:                 "NC",
 	}
 	if err := model.Create(ctx, &setting); err != nil {
 		return err

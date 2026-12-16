@@ -69,15 +69,20 @@ func DiscountRate(gross, discount int64) numeric.Decimal {
 	return numeric.MustParse(fmt.Sprintf("%.2f", rate))
 }
 
-// Consecutive arma el numero de la venta con el prefijo de la configuracion
-// El POS usa pos_prefix y las electronicas usan electronic_prefix
-func Consecutive(prefix string, number int) string {
+// Consecutive arma el consecutivo interno de la venta
+// Los prefijos y rangos de la DIAN los gestiona Factus en las facturas electronicas
+func Consecutive(isElectronic bool, number int) string {
+	prefix := "POS"
+	if isElectronic {
+		prefix = "FE"
+	}
+
 	return fmt.Sprintf("%s-%04d", prefix, number)
 }
 
-// ReturnConsecutive arma el numero de la devolucion con el prefijo configurado
-func ReturnConsecutive(prefix string, number int) string {
-	return fmt.Sprintf("%s-%04d", prefix, number)
+// ReturnConsecutive arma el consecutivo interno de la devolucion
+func ReturnConsecutive(number int) string {
+	return fmt.Sprintf("NC-%04d", number)
 }
 
 // CreditNoteReference arma el codigo unico de la nota credito electronica

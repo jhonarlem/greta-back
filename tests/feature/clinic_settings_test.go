@@ -19,9 +19,9 @@ func TestAnyAuthenticatedUserCanReadClinicSettings(t *testing.T) {
 		AssertOK().
 		AssertJSONPath("data.business_name", "VETERINARIA GRETA").
 		AssertJSONPath("data.nit", "900123456").
-		AssertJSONPath("data.pos_prefix", "POS").
-		AssertJSONPath("data.electronic_prefix", "FE").
-		AssertJSONPath("data.return_prefix", "NC").
+		AssertJSONPath("data.organization_type", "PERSONA JURIDICA").
+		AssertJSONPath("data.is_vat_responsible", true).
+		AssertJSONPath("data.fiscal_responsibilities.0", "R-99-PN").
 		AssertJSONPath("data.is_electronic_invoicing_enabled", true)
 }
 
@@ -53,17 +53,40 @@ func TestAdminsCanUpdateClinicSettings(t *testing.T) {
 		PatchJSON("/api/v1/settings", map[string]any{
 			"trade_name":                      "GRETA SUR",
 			"is_electronic_invoicing_enabled": false,
-			"pos_prefix":                      "VT",
+			"organization_type":               "persona natural",
+			"is_vat_responsible":              false,
+			"registration_code":               "reg-123",
+			"fiscal_responsibilities":         []string{"o-13", "o-15"},
 		}).
 		AssertOK().
 		AssertJSONPath("data.trade_name", "GRETA SUR").
 		AssertJSONPath("data.is_electronic_invoicing_enabled", false).
-		AssertJSONPath("data.pos_prefix", "VT").
+		AssertJSONPath("data.organization_type", "PERSONA NATURAL").
+		AssertJSONPath("data.is_vat_responsible", false).
+		AssertJSONPath("data.registration_code", "REG-123").
+		AssertJSONPath("data.fiscal_responsibilities.0", "O-13").
+		AssertJSONPath("data.fiscal_responsibilities.1", "O-15").
 		AssertJSONPath("data.business_name", "VETERINARIA GRETA")
 
 	client.AssertDatabaseHas("clinic_settings", db.Values{
 		"trade_name":                      "GRETA SUR",
 		"is_electronic_invoicing_enabled": false,
-		"pos_prefix":                      "VT",
+		"organization_type":               "PERSONA NATURAL",
+		"is_vat_responsible":              false,
+		"registration_code":               "REG-123",
 	})
+}
+
+// Las responsabilidades fiscales deben venir de la tabla de Factus
+func TestClinicSettingsRejectInvalidFiscalResponsibilities(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("settings")
+	token := adminToken(t, client)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/settings", map[string]any{
+			"fiscal_responsibilities": []string{"NO-EXISTE"},
+		}).
+		AssertUnprocessable().
+		AssertJSONPath("message", "La responsabilidad fiscal no es válida")
 }
