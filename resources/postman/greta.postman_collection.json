@@ -1574,7 +1574,7 @@
                 "settings"
               ]
             },
-            "description": "Configuración de la clínica: datos de la veterinaria, facturación electrónica y prefijos de consecutivos."
+            "description": "Configuración de la clínica: datos de la veterinaria, información fiscal y facturación electrónica."
           },
           "response": []
         },
@@ -1585,7 +1585,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"trade_name\": \"GRETA\",\n  \"is_electronic_invoicing_enabled\": true,\n  \"pos_prefix\": \"POS\",\n  \"electronic_prefix\": \"FE\",\n  \"return_prefix\": \"NC\"\n}",
+              "raw": "{\n  \"trade_name\": \"GRETA\",\n  \"organization_type\": \"PERSONA JURIDICA\",\n  \"is_vat_responsible\": true,\n  \"registration_code\": \"REG-900123456\",\n  \"fiscal_responsibilities\": [\"R-99-PN\"],\n  \"is_electronic_invoicing_enabled\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

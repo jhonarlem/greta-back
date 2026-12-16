@@ -3246,6 +3246,19 @@ components:
         economic_activity:
           type: string
           nullable: true
+        organization_type:
+          type: string
+          enum: [PERSONA NATURAL, PERSONA JURIDICA]
+        is_vat_responsible:
+          type: boolean
+        registration_code:
+          type: string
+          nullable: true
+        fiscal_responsibilities:
+          type: array
+          items:
+            type: string
+            enum: [O-13, O-15, O-23, O-47, R-99-PN]
         address:
           type: string
         phone:
@@ -3264,22 +3277,7 @@ components:
           nullable: true
         is_electronic_invoicing_enabled:
           type: boolean
-        factus_numbering_range_id:
-          type: integer
-          nullable: true
-        factus_credit_note_range_id:
-          type: integer
-          nullable: true
-        pos_prefix:
-          type: string
-          example: POS
-        electronic_prefix:
-          type: string
-          example: FE
-        return_prefix:
-          type: string
-          example: NC
-      required: [business_name, nit, address, phone, email, municipality_id, is_electronic_invoicing_enabled, pos_prefix, electronic_prefix, return_prefix]
+      required: [business_name, nit, organization_type, is_vat_responsible, fiscal_responsibilities, address, phone, email, municipality_id, is_electronic_invoicing_enabled]
     ClinicSettingsUpdate:
       type: object
       properties:
@@ -3296,6 +3294,19 @@ components:
         economic_activity:
           type: string
           nullable: true
+        organization_type:
+          type: string
+          enum: [PERSONA NATURAL, PERSONA JURIDICA]
+        is_vat_responsible:
+          type: boolean
+        registration_code:
+          type: string
+          nullable: true
+        fiscal_responsibilities:
+          type: array
+          items:
+            type: string
+            enum: [O-13, O-15, O-23, O-47, R-99-PN]
         address:
           type: string
         phone:
@@ -3311,18 +3322,6 @@ components:
           nullable: true
         is_electronic_invoicing_enabled:
           type: boolean
-        factus_numbering_range_id:
-          type: integer
-          nullable: true
-        factus_credit_note_range_id:
-          type: integer
-          nullable: true
-        pos_prefix:
-          type: string
-        electronic_prefix:
-          type: string
-        return_prefix:
-          type: string
     Version:
       type: object
       properties:

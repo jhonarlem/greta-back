@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
-	"app/services"
 	salesupport "app/support/sales"
 )
 
@@ -267,7 +266,7 @@ func sales(ctx context.Context) error {
 		},
 	}
 
-	taxResponsible := services.From(ctx).TaxResponsible
+	taxResponsible := settings.IsVatResponsible
 	voidedAt := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
 
 	err = db.Transaction(ctx, func(ctx context.Context) error {
@@ -353,7 +352,7 @@ func sales(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			consecutive := salesupport.Consecutive(saleSeedPrefix(settings, item.IsElectronic), next)
+			consecutive := salesupport.Consecutive(item.IsElectronic, next)
 
 			sale := models.Sale{
 				ConsecutiveNumber: consecutive,
@@ -453,14 +452,6 @@ func nextSeedSaleNumber(ctx context.Context, isElectronic bool) (int, error) {
 	}
 
 	return int(next), nil
-}
-
-func saleSeedPrefix(settings models.ClinicSetting, isElectronic bool) string {
-	if isElectronic {
-		return settings.ElectronicPrefix
-	}
-
-	return settings.PosPrefix
 }
 
 func seedElectronicStatus(isElectronic bool) models.ElectronicStatus {

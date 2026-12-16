@@ -13,7 +13,6 @@ type Services struct {
 	Location          *time.Location
 	PageSize          int
 	DoseThresholdDays int
-	TaxResponsible    bool
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -42,7 +41,6 @@ func New(env *config.Env, app *laravel.App) Services {
 		Location:          location,
 		PageSize:          pageSize,
 		DoseThresholdDays: threshold,
-		TaxResponsible:    env.Bool("COMPANY_TAX_RESPONSIBLE", false),
 	}
 }
 
