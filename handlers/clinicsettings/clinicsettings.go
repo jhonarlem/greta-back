@@ -19,17 +19,16 @@ type UpdateRequest struct {
 	NIT                          validation.Sometimes[string]    `json:"nit" transform:"uppercase"`
 	DV                           validation.Sometimes[*int]      `json:"dv"`
 	EconomicActivity             validation.Sometimes[*string]   `json:"economic_activity" transform:"uppercase"`
+	OrganizationType             validation.Sometimes[string]    `json:"organization_type" transform:"uppercase"`
+	IsVatResponsible             validation.Sometimes[bool]      `json:"is_vat_responsible"`
+	RegistrationCode             validation.Sometimes[*string]   `json:"registration_code" transform:"uppercase"`
+	FiscalResponsibilities       validation.Sometimes[[]string]  `json:"fiscal_responsibilities" transform:"uppercase"`
 	Address                      validation.Sometimes[string]    `json:"address" transform:"uppercase"`
 	Phone                        validation.Sometimes[string]    `json:"phone"`
 	Email                        validation.Sometimes[string]    `json:"email" transform:"lowercase"`
 	MunicipalityID               validation.Sometimes[uuid.UUID] `json:"municipality_id"`
 	LogoURL                      validation.Sometimes[*string]   `json:"logo_url"`
 	IsElectronicInvoicingEnabled validation.Sometimes[bool]      `json:"is_electronic_invoicing_enabled"`
-	FactusNumberingRangeID       validation.Sometimes[*int]      `json:"factus_numbering_range_id"`
-	FactusCreditNoteRangeID      validation.Sometimes[*int]      `json:"factus_credit_note_range_id"`
-	PosPrefix                    validation.Sometimes[string]    `json:"pos_prefix" transform:"uppercase"`
-	ElectronicPrefix             validation.Sometimes[string]    `json:"electronic_prefix" transform:"uppercase"`
-	ReturnPrefix                 validation.Sometimes[string]    `json:"return_prefix" transform:"uppercase"`
 }
 
 func (f *UpdateRequest) Rules() validation.Rules {
@@ -48,6 +47,23 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			rule.Max(9).Message(mensajes.DigitoInvalido),
 		).Invalid(mensajes.DigitoEntero).Label("dígito de verificación"),
 		rule.Field(&f.EconomicActivity, rule.Max(255).Message(mensajes.Maximo)).Label("actividad económica"),
+		rule.Field(&f.OrganizationType,
+			rule.Required.Message(mensajes.Requerido),
+			rule.In(models.OrganizationPersonaNatural, models.OrganizationPersonaJuridica).Message(mensajes.TipoOrganizacionInvalida),
+		).Label("tipo de organización"),
+		rule.Field(&f.IsVatResponsible).Invalid(mensajes.BooleanoInvalido).Label("responsable de IVA"),
+		rule.Field(&f.RegistrationCode, rule.Max(255).Message(mensajes.Maximo)).Label("matrícula mercantil"),
+		rule.Field(&f.FiscalResponsibilities,
+			rule.Required.Message(mensajes.ResponsabilidadFiscalRequerida),
+			rule.Min(1).Message(mensajes.ResponsabilidadFiscalRequerida),
+			rule.In(
+				models.FiscalResponsibilityGranContribuyente,
+				models.FiscalResponsibilityAutorretenedor,
+				models.FiscalResponsibilityAgenteRetencionIVA,
+				models.FiscalResponsibilityRegimenSimple,
+				models.FiscalResponsibilityNoResponsable,
+			).Message(mensajes.ResponsabilidadFiscalInvalida),
+		).Label("responsabilidades fiscales"),
 		rule.Field(&f.Address,
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
@@ -66,20 +82,6 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			model.Exists[models.Municipality]().Message(mensajes.MunicipioNoExiste),
 		).Invalid(mensajes.MunicipioInvalido).Label("municipio"),
 		rule.Field(&f.IsElectronicInvoicingEnabled).Invalid(mensajes.BooleanoInvalido).Label("facturación electrónica"),
-		rule.Field(&f.FactusNumberingRangeID, rule.Min(1).Message(mensajes.RangoFactusInvalido)).Label("rango de numeración"),
-		rule.Field(&f.FactusCreditNoteRangeID, rule.Min(1).Message(mensajes.RangoFactusInvalido)).Label("rango de notas crédito"),
-		rule.Field(&f.PosPrefix,
-			rule.Required.Message(mensajes.Requerido),
-			rule.Max(10).Message(mensajes.Maximo),
-		).Label("prefijo POS"),
-		rule.Field(&f.ElectronicPrefix,
-			rule.Required.Message(mensajes.Requerido),
-			rule.Max(10).Message(mensajes.Maximo),
-		).Label("prefijo electrónico"),
-		rule.Field(&f.ReturnPrefix,
-			rule.Required.Message(mensajes.Requerido),
-			rule.Max(10).Message(mensajes.Maximo),
-		).Label("prefijo de devoluciones"),
 	)
 }
 
@@ -89,6 +91,10 @@ type clinicSettingsResponse struct {
 	NIT                          string    `json:"nit"`
 	DV                           *int      `json:"dv"`
 	EconomicActivity             *string   `json:"economic_activity"`
+	OrganizationType             string    `json:"organization_type"`
+	IsVatResponsible             bool      `json:"is_vat_responsible"`
+	RegistrationCode             *string   `json:"registration_code"`
+	FiscalResponsibilities       []string  `json:"fiscal_responsibilities"`
 	Address                      string    `json:"address"`
 	Phone                        string    `json:"phone"`
 	Email                        string    `json:"email"`
@@ -96,11 +102,6 @@ type clinicSettingsResponse struct {
 	MunicipalityLabel            string    `json:"municipality_label"`
 	LogoURL                      *string   `json:"logo_url"`
 	IsElectronicInvoicingEnabled bool      `json:"is_electronic_invoicing_enabled"`
-	FactusNumberingRangeID       *int      `json:"factus_numbering_range_id"`
-	FactusCreditNoteRangeID      *int      `json:"factus_credit_note_range_id"`
-	PosPrefix                    string    `json:"pos_prefix"`
-	ElectronicPrefix             string    `json:"electronic_prefix"`
-	ReturnPrefix                 string    `json:"return_prefix"`
 }
 
 func toResponse(settings models.ClinicSetting) clinicSettingsResponse {
@@ -109,12 +110,21 @@ func toResponse(settings models.ClinicSetting) clinicSettingsResponse {
 		label = settings.Municipality.Name + " - " + settings.Municipality.Department
 	}
 
+	responsibilities := settings.FiscalResponsibilities.V
+	if responsibilities == nil {
+		responsibilities = []string{}
+	}
+
 	return clinicSettingsResponse{
 		BusinessName:                 settings.BusinessName,
 		TradeName:                    settings.TradeName,
 		NIT:                          settings.NIT,
 		DV:                           settings.DV,
 		EconomicActivity:             settings.EconomicActivity,
+		OrganizationType:             settings.OrganizationType,
+		IsVatResponsible:             settings.IsVatResponsible,
+		RegistrationCode:             settings.RegistrationCode,
+		FiscalResponsibilities:       responsibilities,
 		Address:                      settings.Address,
 		Phone:                        settings.Phone,
 		Email:                        settings.Email,
@@ -122,11 +132,6 @@ func toResponse(settings models.ClinicSetting) clinicSettingsResponse {
 		MunicipalityLabel:            label,
 		LogoURL:                      settings.LogoURL,
 		IsElectronicInvoicingEnabled: settings.IsElectronicInvoicingEnabled,
-		FactusNumberingRangeID:       settings.FactusNumberingRangeID,
-		FactusCreditNoteRangeID:      settings.FactusCreditNoteRangeID,
-		PosPrefix:                    settings.PosPrefix,
-		ElectronicPrefix:             settings.ElectronicPrefix,
-		ReturnPrefix:                 settings.ReturnPrefix,
 	}
 }
 
@@ -152,24 +157,26 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &settings, db.Values{
+	values := db.Values{
 		"business_name":                   form.BusinessName,
 		"trade_name":                      form.TradeName,
 		"nit":                             form.NIT,
 		"dv":                              form.DV,
 		"economic_activity":               form.EconomicActivity,
+		"organization_type":               form.OrganizationType,
+		"is_vat_responsible":              form.IsVatResponsible,
+		"registration_code":               form.RegistrationCode,
 		"address":                         form.Address,
 		"phone":                           form.Phone,
 		"email":                           form.Email,
 		"municipality_id":                 form.MunicipalityID,
 		"logo_url":                        form.LogoURL,
 		"is_electronic_invoicing_enabled": form.IsElectronicInvoicingEnabled,
-		"factus_numbering_range_id":       form.FactusNumberingRangeID,
-		"factus_credit_note_range_id":     form.FactusCreditNoteRangeID,
-		"pos_prefix":                      form.PosPrefix,
-		"electronic_prefix":               form.ElectronicPrefix,
-		"return_prefix":                   form.ReturnPrefix,
-	}); err != nil {
+	}
+	if form.FiscalResponsibilities.Present {
+		values["fiscal_responsibilities"] = db.NewJSON(form.FiscalResponsibilities.Value)
+	}
+	if err := model.Update(r, &settings, values); err != nil {
 		return web.Fail(err)
 	}
 

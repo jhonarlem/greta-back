@@ -49,7 +49,7 @@ La primera vez crea las tablas y carga los datos de prueba. La base del contened
 - Tratamientos preventivos y alertas
 - Ventas con pagos mixtos, descuentos y anulación en modo híbrido POS o factura electrónica Factus v2
 - Devoluciones parciales y totales con nota crédito electrónica
-- Configuración de la clínica con prefijos de consecutivos y facturación electrónica
+- Configuración de la clínica con datos fiscales y facturación electrónica
 
 ## Requisitos
 

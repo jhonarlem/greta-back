@@ -154,8 +154,10 @@ const (
 	LoteVencimientoMenor       = "El vencimiento del lote no puede ser anterior a la fecha de aplicación"
 	FechaVencimientoInvalida   = "La fecha de vencimiento no es válida"
 
-	ConfiguracionRequerida    = "El nombre comercial es obligatorio"
-	ConfiguracionNitRequerido = "El NIT es obligatorio"
-	ConfiguracionFalta        = "La configuración de la clínica aún no existe"
-	RangoFactusInvalido       = "El rango de Factus debe ser un número positivo"
+	ConfiguracionRequerida         = "El nombre comercial es obligatorio"
+	ConfiguracionNitRequerido      = "El NIT es obligatorio"
+	ConfiguracionFalta             = "La configuración de la clínica aún no existe"
+	TipoOrganizacionInvalida       = "El tipo de organización debe ser persona natural o persona jurídica"
+	ResponsabilidadFiscalInvalida  = "La responsabilidad fiscal no es válida"
+	ResponsabilidadFiscalRequerida = "Selecciona al menos una responsabilidad fiscal"
 )
