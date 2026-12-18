@@ -1,12 +1,15 @@
 package thirdparties
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 	"uuid"
 
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -41,6 +44,7 @@ type StoreRequest struct {
 	OrganizationType       *string             `json:"organization_type" transform:"uppercase"`
 	Tribute                *string             `json:"tribute" transform:"uppercase"`
 	FiscalResponsibilities *string             `json:"fiscal_responsibilities" transform:"uppercase"`
+	Account                *AccountRequest     `json:"account"`
 }
 
 func (f *StoreRequest) Rules() validation.Rules {
@@ -106,6 +110,35 @@ func (f *StoreRequest) Rules() validation.Rules {
 	)
 }
 
+// AccountRequest trae los datos opcionales de la cuenta de acceso del tercero
+// Lo que no llega se completa con los datos del tercero en el handler
+type AccountRequest struct {
+	Name                 validation.Sometimes[string]      `json:"name" transform:"uppercase"`
+	Email                validation.Sometimes[string]      `json:"email" transform:"lowercase"`
+	Password             validation.Sometimes[string]      `json:"password"`
+	PasswordConfirmation validation.Sometimes[string]      `json:"password_confirmation"`
+	Role                 validation.Sometimes[models.Role] `json:"role"`
+}
+
+func (f *AccountRequest) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Max(255).Message(mensajes.Maximo)).Label("nombre de la cuenta"),
+		rule.Field(&f.Email,
+			rule.Email.Message(mensajes.EmailInvalido),
+			rule.Max(255).Message(mensajes.Maximo),
+			model.Unique[models.User]().Message(mensajes.CorreoDuplicado),
+		).Label("correo de la cuenta"),
+		rule.Field(&f.Password,
+			rule.Min(8).Message(mensajes.PasswordCorta),
+			hash.Password.Message(mensajes.PasswordLarga),
+			rule.Confirmed.Message(mensajes.PasswordNoCoincide),
+		).Label("contraseña de la cuenta"),
+		rule.Field(&f.Role,
+			rule.In(models.RoleAdmin, models.RoleVeterinario, models.RolePropietario).Message(mensajes.RolInvalido),
+		).Label("rol de la cuenta"),
+	)
+}
+
 type UpdateRequest struct {
 	UserID                 validation.Sometimes[*uuid.UUID]          `json:"user_id"`
 	IsOwner                validation.Sometimes[bool]                `json:"is_owner"`
@@ -129,6 +162,17 @@ type UpdateRequest struct {
 }
 
 func (f *UpdateRequest) Rules() validation.Rules {
+	emailRules := []validation.Rule{
+		rule.Email.Message(mensajes.EmailInvalido),
+		rule.Max(255).Message(mensajes.Maximo),
+	}
+	if f.party != nil && f.party.UserID != nil {
+		emailRules = append(
+			emailRules,
+			model.Unique[models.User]().Ignore(*f.party.UserID).Message(mensajes.CorreoDuplicado),
+		)
+	}
+
 	return validation.For(f,
 		rule.Field(&f.UserID,
 			model.Exists[models.User]().Message(mensajes.UsuarioNoExiste),
@@ -155,10 +199,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
 		).Label("nombre"),
-		rule.Field(&f.Email,
-			rule.Email.Message(mensajes.EmailInvalido),
-			rule.Max(255).Message(mensajes.Maximo),
-		).Label("correo"),
+		rule.Field(&f.Email, emailRules...).Label("correo"),
 		rule.Field(&f.Cellphone,
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(30).Message(mensajes.Maximo),
@@ -319,6 +360,7 @@ func Show(r *web.Request) *web.Response {
 
 // Update cambia solo los campos que llegan en el PATCH
 // Antes de guardar revisa que los roles y los datos de NIT sigan siendo validos
+// Si el tercero tiene cuenta vinculada sincroniza nombre y correo en users
 func Update(r *web.Request) *web.Response {
 	party, err := model.FromRoute[models.ThirdParty](r, "thirdParty")
 	if err != nil {
@@ -376,26 +418,84 @@ func Update(r *web.Request) *web.Response {
 		return web.Abortf(http.StatusUnprocessableEntity, mensajes.RolesRequeridos)
 	}
 
-	err = model.Update(r, &party, db.Values{
-		"user_id":                 form.UserID,
-		"is_owner":                form.IsOwner,
-		"is_supplier":             form.IsSupplier,
-		"is_employee":             form.IsEmployee,
-		"is_active":               form.IsActive,
-		"document_type":           form.DocumentType,
-		"document_number":         form.DocumentNumber,
-		"dv":                      form.DV,
-		"company":                 form.Company,
-		"name":                    form.Name,
-		"email":                   form.Email,
-		"cellphone":               form.Cellphone,
-		"municipality_id":         form.MunicipalityID,
-		"street":                  form.Street,
-		"organization_type":       form.OrganizationType,
-		"tribute":                 form.Tribute,
-		"fiscal_responsibilities": form.FiscalResponsibilities,
+	// La cuenta vinculada no se puede cambiar desde el PATCH del tercero
+	if form.UserID.Present && party.UserID != nil {
+		if form.UserID.Value == nil || *form.UserID.Value != *party.UserID {
+			return web.Invalid("user_id", mensajes.TerceroUsuarioBloqueado)
+		}
+	}
+
+	previousName := party.Name
+	previousEmail := party.Email
+	linkedUserID := party.UserID
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Update(ctx, &party, db.Values{
+			"user_id":                 form.UserID,
+			"is_owner":                form.IsOwner,
+			"is_supplier":             form.IsSupplier,
+			"is_employee":             form.IsEmployee,
+			"is_active":               form.IsActive,
+			"document_type":           form.DocumentType,
+			"document_number":         form.DocumentNumber,
+			"dv":                      form.DV,
+			"company":                 form.Company,
+			"name":                    form.Name,
+			"email":                   form.Email,
+			"cellphone":               form.Cellphone,
+			"municipality_id":         form.MunicipalityID,
+			"street":                  form.Street,
+			"organization_type":       form.OrganizationType,
+			"tribute":                 form.Tribute,
+			"fiscal_responsibilities": form.FiscalResponsibilities,
+		}); err != nil {
+			if db.IsUniqueViolation(err) {
+				return errPartyDocumentDuplicated
+			}
+			return err
+		}
+
+		if linkedUserID == nil {
+			return nil
+		}
+
+		// Solo se sincronizan nombre y correo con la cuenta vinculada
+		// El correo vacio o null no borra el correo de acceso del usuario
+		userUpdates := db.Values{}
+		if form.Name.Present && strings.TrimSpace(form.Name.Value) != "" && form.Name.Value != previousName {
+			userUpdates["name"] = form.Name.Value
+		}
+		if form.Email.Present && form.Email.Value != nil && strings.TrimSpace(*form.Email.Value) != "" {
+			newEmail := *form.Email.Value
+			if previousEmail == nil || newEmail != *previousEmail {
+				userUpdates["email"] = newEmail
+			}
+		}
+		if len(userUpdates) == 0 {
+			return nil
+		}
+
+		user, err := model.Find[models.User](ctx, *linkedUserID)
+		if err != nil {
+			return err
+		}
+		if err := model.Update(ctx, &user, userUpdates); err != nil {
+			if db.IsUniqueViolation(err) {
+				return errUserEmailDuplicated
+			}
+			return err
+		}
+
+		return nil
 	})
 	if err != nil {
+		switch {
+		case errors.Is(err, errUserEmailDuplicated):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.CorreoDuplicado)
+		case errors.Is(err, errPartyDocumentDuplicated):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.DocumentoDuplicado)
+		}
+
 		return web.Fail(err)
 	}
 
@@ -410,8 +510,15 @@ func Update(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": toResponse(updated)})
 }
 
+// Errores de unicidad dentro de la transaccion de tercero con cuenta
+var (
+	errUserEmailDuplicated     = errors.New("third party account email duplicated")
+	errPartyDocumentDuplicated = errors.New("third party document duplicated")
+)
+
 // Store crea un tercero con uno o varios roles
-// El municipio se valida antes y despues se carga para devolver el label
+// Con account crea en una sola transaccion el usuario y el tercero vinculado
+// Si algo falla el rollback deja la base sin usuarios ni terceros huerfanos
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[StoreRequest]()
 	if err != nil {
@@ -422,25 +529,103 @@ func Store(r *web.Request) *web.Response {
 		return web.Abortf(http.StatusUnprocessableEntity, mensajes.RolesRequeridos)
 	}
 
-	party := models.ThirdParty{
-		UserID:                 form.UserID,
-		IsOwner:                form.IsOwner,
-		IsSupplier:             form.IsSupplier,
-		IsEmployee:             form.IsEmployee,
-		DocumentType:           form.DocumentType,
-		DocumentNumber:         form.DocumentNumber,
-		DV:                     form.DV,
-		Company:                form.Company,
-		Name:                   form.Name,
-		Email:                  form.Email,
-		Cellphone:              form.Cellphone,
-		MunicipalityID:         form.MunicipalityID,
-		Street:                 form.Street,
-		OrganizationType:       stringFromPtr(form.OrganizationType),
-		Tribute:                stringFromPtr(form.Tribute),
-		FiscalResponsibilities: stringFromPtr(form.FiscalResponsibilities),
+	if form.Account != nil && form.UserID != nil {
+		return web.Invalid("account", mensajes.TerceroCuentaUsuario)
 	}
-	if err := model.Create(r, &party); err != nil {
+
+	// La cuenta completa lo que falta con los datos del tercero
+	accountName := form.Name
+	accountEmail := form.Email
+	accountRole := models.RolePropietario
+	accountPassword := ""
+
+	if form.Account != nil {
+		if form.Account.Name.Present && strings.TrimSpace(form.Account.Name.Value) != "" {
+			accountName = form.Account.Name.Value
+		}
+		if form.Account.Role.Present {
+			accountRole = form.Account.Role.Value
+		}
+		if form.Account.Email.Present && strings.TrimSpace(form.Account.Email.Value) != "" {
+			email := form.Account.Email.Value
+			accountEmail = &email
+		}
+		if accountEmail == nil {
+			return web.Invalid("account.email", mensajes.TerceroCuentaCorreo)
+		}
+
+		if form.Account.Password.Present && form.Account.Password.Value != "" {
+			accountPassword = form.Account.Password.Value
+		} else if len(form.DocumentNumber) < 8 {
+			return web.Invalid("account.password", mensajes.TerceroCuentaContrasena)
+		} else {
+			// Sin contrasena la cuenta nace con el numero de documento como clave
+			// El dv es una columna aparte asi que el numero base ya viene sin el
+			accountPassword = form.DocumentNumber
+		}
+	}
+
+	var party models.ThirdParty
+	var partyUserID *uuid.UUID
+
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if form.Account != nil {
+			hashed, err := hash.Make(ctx, accountPassword)
+			if err != nil {
+				return err
+			}
+
+			user := models.User{
+				Name:     accountName,
+				Email:    *accountEmail,
+				Password: hashed,
+				Role:     accountRole,
+				IsActive: true,
+			}
+			if err := model.Create(ctx, &user); err != nil {
+				if db.IsUniqueViolation(err) {
+					return errUserEmailDuplicated
+				}
+				return err
+			}
+			partyUserID = &user.ID
+		}
+
+		party = models.ThirdParty{
+			UserID:                 partyUserID,
+			IsOwner:                form.IsOwner,
+			IsSupplier:             form.IsSupplier,
+			IsEmployee:             form.IsEmployee,
+			DocumentType:           form.DocumentType,
+			DocumentNumber:         form.DocumentNumber,
+			DV:                     form.DV,
+			Company:                form.Company,
+			Name:                   form.Name,
+			Email:                  form.Email,
+			Cellphone:              form.Cellphone,
+			MunicipalityID:         form.MunicipalityID,
+			Street:                 form.Street,
+			OrganizationType:       stringFromPtr(form.OrganizationType),
+			Tribute:                stringFromPtr(form.Tribute),
+			FiscalResponsibilities: stringFromPtr(form.FiscalResponsibilities),
+		}
+		if err := model.Create(ctx, &party); err != nil {
+			if db.IsUniqueViolation(err) {
+				return errPartyDocumentDuplicated
+			}
+			return err
+		}
+
+		return nil
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, errUserEmailDuplicated):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.CorreoDuplicado)
+		case errors.Is(err, errPartyDocumentDuplicated):
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.DocumentoDuplicado)
+		}
+
 		return web.Fail(err)
 	}
 
