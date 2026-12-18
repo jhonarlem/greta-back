@@ -225,7 +225,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"is_owner\": true,\n  \"is_supplier\": false,\n  \"is_employee\": false,\n  \"document_type\": \"CC\",\n  \"document_number\": \"9{{$randomInt}}\",\n  \"name\": \"TERCERO POSTMAN\",\n  \"email\": \"tercero.{{$randomInt}}@greta.com\",\n  \"cellphone\": \"3001234567\",\n  \"municipality_id\": \"{{municipality}}\",\n  \"street\": \"CALLE 10 # 5-20\",\n  \"organization_type\": \"PERSONA NATURAL\",\n  \"tribute\": \"NO RESPONSABLE\",\n  \"fiscal_responsibilities\": \"NINGUNA\"\n}",
+              "raw": "{\n  \"is_owner\": true,\n  \"is_supplier\": false,\n  \"is_employee\": false,\n  \"document_type\": \"CC\",\n  \"document_number\": \"9{{$randomInt}}\",\n  \"name\": \"TERCERO POSTMAN\",\n  \"email\": \"tercero.{{$randomInt}}@greta.com\",\n  \"cellphone\": \"3001234567\",\n  \"municipality_id\": \"{{municipality}}\",\n  \"street\": \"CALLE 10 # 5-20\",\n  \"organization_type\": \"PERSONA NATURAL\",\n  \"tribute\": \"NO RESPONSABLE\",\n  \"fiscal_responsibilities\": \"NINGUNA\",\n  \"account\": {\n    \"role\": \"propietario\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
