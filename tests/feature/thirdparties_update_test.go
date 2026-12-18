@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/actions"
 	"app/database/factories"
@@ -161,4 +162,222 @@ func TestOnlyAdminsCanUpdateThirdParties(t *testing.T) {
 			"name": "no deberia",
 		}).
 		AssertForbidden()
+}
+
+// thirdPartyWithLinkedUserForUpdate deja un tercero con una cuenta de acceso vinculada
+func thirdPartyWithLinkedUserForUpdate(t *testing.T, client *laraveltest.Client) (models.ThirdParty, models.User) {
+	t.Helper()
+
+	party := thirdPartyForUpdate(t, client)
+	user := client.Create(factories.User, func(user *models.User) {
+		user.Name = party.Name
+		user.Email = *party.Email
+		user.Role = models.RolePropietario
+		user.IsActive = true
+	})
+
+	if err := model.Update(client.Context(), &party, db.Values{"user_id": user.ID}); err != nil {
+		t.Fatalf("no se pudo vincular el usuario al tercero: %v", err)
+	}
+	party.UserID = &user.ID
+
+	return party, user
+}
+
+// Cambiar nombre y correo del tercero sincroniza la cuenta vinculada
+func TestThirdPartyUpdateSyncsLinkedUser(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party, user := thirdPartyWithLinkedUserForUpdate(t, client)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"name":  "juan actualizado",
+			"email": "NUEVO@GRETA.COM",
+		}).
+		AssertOK().
+		AssertJSONPath("data.name", "JUAN ACTUALIZADO").
+		AssertJSONPath("data.email", "nuevo@greta.com").
+		AssertJSONPath("data.user_id", user.ID.String())
+
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":    party.ID,
+		"name":  "JUAN ACTUALIZADO",
+		"email": "nuevo@greta.com",
+	})
+	client.AssertDatabaseHas("users", db.Values{
+		"id":    user.ID,
+		"name":  "JUAN ACTUALIZADO",
+		"email": "nuevo@greta.com",
+	})
+
+	// El login queda con el correo nuevo y la misma contraseña
+	client.PostJSON("/api/v1/auth/login", map[string]any{
+		"email":    "nuevo@greta.com",
+		"password": "password",
+	}).AssertOK()
+	client.PostJSON("/api/v1/auth/login", map[string]any{
+		"email":    "juan@greta.com",
+		"password": "password",
+	}).AssertUnauthorized()
+}
+
+// Un correo que ya usa otro usuario responde 422 y el tercero no cambia
+func TestThirdPartyUpdateRejectsEmailUsedByAnotherUser(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party, user := thirdPartyWithLinkedUserForUpdate(t, client)
+	client.Create(factories.User, func(other *models.User) {
+		other.Email = "ocupado@example.com"
+	})
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"name":  "no debería quedar",
+			"email": "ocupado@example.com",
+		}).
+		AssertUnprocessable().
+		AssertJSONPath("message", "El correo ya está registrado").
+		AssertJSONFragment(map[string]any{
+			"errors": map[string]any{"email": []any{"El correo ya está registrado"}},
+		})
+
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":    party.ID,
+		"name":  "JUAN PEREZ",
+		"email": "juan@greta.com",
+	})
+	client.AssertDatabaseHas("users", db.Values{
+		"id":    user.ID,
+		"name":  "JUAN PEREZ",
+		"email": "juan@greta.com",
+	})
+}
+
+// Un correo null o vacío no borra el correo de acceso del usuario
+func TestThirdPartyUpdateWithNullEmailKeepsUserEmail(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party, user := thirdPartyWithLinkedUserForUpdate(t, client)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"email": nil,
+		}).
+		AssertOK()
+
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":    party.ID,
+		"email": nil,
+	})
+	client.AssertDatabaseHas("users", db.Values{
+		"id":    user.ID,
+		"email": "juan@greta.com",
+	})
+
+	// El correo vacío tampoco sobrescribe el del usuario
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"email": "",
+		}).
+		AssertOK()
+
+	client.AssertDatabaseHas("users", db.Values{
+		"id":    user.ID,
+		"email": "juan@greta.com",
+	})
+}
+
+// Un tercero sin cuenta no crea ni modifica usuarios
+func TestThirdPartyUpdateWithoutUserDoesNotTouchUsers(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party := thirdPartyForUpdate(t, client)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"name":  "sin cuenta",
+			"email": "sincuenta@greta.com",
+		}).
+		AssertOK().
+		AssertJSONPath("data.user_id", nil).
+		AssertJSONPath("data.name", "SIN CUENTA").
+		AssertJSONPath("data.email", "sincuenta@greta.com")
+
+	client.AssertDatabaseCount("users", 1) // solo el admin del token
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":    party.ID,
+		"name":  "SIN CUENTA",
+		"email": "sincuenta@greta.com",
+	})
+}
+
+// El PATCH no toca contraseña, rol ni is_active del usuario vinculado
+func TestThirdPartyUpdateKeepsUserPasswordRoleAndActive(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party := thirdPartyForUpdate(t, client)
+	user := client.Create(factories.User, func(user *models.User) {
+		user.Name = "JUAN PEREZ"
+		user.Email = "juan@greta.com"
+		user.Role = models.RoleVeterinario
+		user.IsActive = false
+	})
+
+	if err := model.Update(client.Context(), &party, db.Values{"user_id": user.ID}); err != nil {
+		t.Fatalf("no se pudo vincular el usuario al tercero: %v", err)
+	}
+	party.UserID = &user.ID
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"name":  "juan actualizado",
+			"email": "nuevo@greta.com",
+		}).
+		AssertOK()
+
+	updated, err := model.Query[models.User]().WhereEq("id", user.ID).First(client.Context())
+	if err != nil {
+		t.Fatalf("no se encontró el usuario vinculado: %v", err)
+	}
+	if updated.Name != "JUAN ACTUALIZADO" || updated.Email != "nuevo@greta.com" {
+		t.Fatalf("no se sincronizaron nombre y correo: %s %s", updated.Name, updated.Email)
+	}
+	if updated.Role != models.RoleVeterinario {
+		t.Fatalf("el PATCH cambió el rol del usuario: %s", updated.Role)
+	}
+	if updated.IsActive {
+		t.Fatal("el PATCH reactivó el usuario vinculado")
+	}
+	if updated.Password != user.Password {
+		t.Fatal("el PATCH cambió la contraseña del usuario vinculado")
+	}
+}
+
+// No se puede cambiar el usuario vinculado de un tercero con cuenta
+func TestThirdPartyUpdateBlocksLinkedUserChange(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party, user := thirdPartyWithLinkedUserForUpdate(t, client)
+	other := client.Create(factories.User)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"user_id": other.ID.String(),
+		}).
+		AssertUnprocessable().
+		AssertJSONFragment(map[string]any{
+			"errors": map[string]any{"user_id": []any{"No puedes cambiar el usuario vinculado de un tercero que ya tiene cuenta de acceso"}},
+		})
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"user_id": nil,
+		}).
+		AssertUnprocessable()
+
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":      party.ID,
+		"user_id": user.ID,
+	})
 }

@@ -352,7 +352,10 @@ paths:
       tags: [ThirdParties]
       operationId: storeThirdParty
       summary: Crear tercero
-      description: Solo admin. Debe tener al menos un rol. Si el documento es NIT, empresa y DV son obligatorios.
+      description: |
+        Solo admin. Debe tener al menos un rol. Si el documento es NIT, empresa y DV son obligatorios.
+        Con `account` crea además la cuenta de acceso del tercero en la misma transacción atómica
+        y responde el tercero ya con `user_id`. No se puede enviar `account` junto con `user_id`.
       requestBody:
         required: true
         content:
@@ -361,7 +364,7 @@ paths:
               $ref: '#/components/schemas/ThirdPartyStore'
       responses:
         '201':
-          description: Tercero creado
+          description: Tercero creado (con `user_id` asignado si vino `account`)
           content:
             application/json:
               schema:
@@ -374,7 +377,19 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: |
+            Datos inválidos con el formato estándar. Casos propios de `account`:
+            - `user_id` y `account` juntos: `No puedes enviar user_id y account al mismo tiempo` en `errors.account`.
+            - Ni el tercero ni `account.email` traen correo: `La cuenta de acceso necesita un correo: envíalo en account.email o en el correo del tercero` en `errors.account.email`.
+            - Documento con menos de 8 caracteres y sin contraseña manual: `El número de documento es demasiado corto para usarlo como contraseña: envía una contraseña manual` en `errors.account.password`.
+            - Contraseña manual de menos de 8 caracteres o confirmación que no coincide: `errors.account.password`.
+            - Rol de cuenta fuera de `admin`, `veterinario` o `propietario`: `errors.account.role`.
+            - Correo duplicado en `users`: `El correo ya está registrado`.
+            - Documento duplicado en `third_parties`: `El documento ya está registrado`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
   /third-parties/{thirdParty}:
     parameters:
       - $ref: '#/components/parameters/ThirdPartyID'
@@ -403,7 +418,16 @@ paths:
       tags: [ThirdParties]
       operationId: updateThirdParty
       summary: Actualizar tercero
-      description: Solo admin. Se envían solo los campos que cambian.
+      description: |
+        Solo admin. Se envían solo los campos que cambian.
+
+        Si el tercero tiene una cuenta vinculada (`user_id`), en la misma transacción se
+        sincronizan `name` y `email` con `users` cuando llegan no vacíos y cambian respecto
+        al tercero actual. Un `email` `null` o vacío no borra el correo de la cuenta. No se
+        modifican `password`, `role` ni `is_active` del usuario. Si el correo ya existe en
+        otro usuario responde `422` con `El correo ya está registrado` y revierte todo.
+
+        No se puede cambiar `user_id` si el tercero ya tiene una cuenta vinculada.
       requestBody:
         required: true
         content:
@@ -427,7 +451,16 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: |
+            Datos inválidos con el formato estándar. Casos propios del PATCH:
+            - `user_id` enviado distinto (o `null`) cuando el tercero ya tiene cuenta:
+              `No puedes cambiar el usuario vinculado de un tercero que ya tiene cuenta de acceso` en `errors.user_id`.
+            - Correo que ya usa otro usuario: `El correo ya está registrado` (message).
+            - Documento duplicado: `El documento ya está registrado`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
     delete:
       tags: [ThirdParties]
       operationId: destroyThirdParty
@@ -1895,7 +1928,44 @@ components:
         fiscal_responsibilities:
           type: string
           nullable: true
+        account:
+          allOf:
+            - $ref: '#/components/schemas/ThirdPartyAccountStore'
+          description: |
+            Crea junto al tercero una cuenta de acceso nueva en una sola transacción.
+            No se puede enviar junto con `user_id`. La contraseña por defecto es el
+            número de documento del tercero sin el DV.
       required: [document_type, document_number, name, cellphone, municipality_id, street]
+    ThirdPartyAccountStore:
+      type: object
+      description: |
+        Datos de la cuenta de acceso a crear junto al tercero. Todos los campos son
+        opcionales y toman estos valores por defecto:
+        `name` = `name` del tercero · `email` = `email` del tercero ·
+        `password` y `password_confirmation` = `document_number` del tercero (exige
+        al menos 8 caracteres) · `role` = `propietario`.
+        El correo final es obligatorio y único en `users`.
+      properties:
+        name:
+          type: string
+          description: Nombre del usuario. Por defecto el nombre del tercero.
+        email:
+          type: string
+          format: email
+          description: Correo del usuario. Por defecto el correo del tercero; si no existe en ninguno responde 422.
+        password:
+          type: string
+          format: password
+          description: Contraseña manual (mínimo 8). Por defecto el número de documento del tercero.
+        password_confirmation:
+          type: string
+          format: password
+          description: Confirmación obligatoria cuando se envía password.
+        role:
+          allOf:
+            - $ref: '#/components/schemas/Role'
+          description: Rol del usuario. Por defecto propietario.
+      required: []
     ThirdPartyUpdate:
       type: object
       properties:

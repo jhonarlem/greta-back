@@ -160,4 +160,9 @@ const (
 	TipoOrganizacionInvalida       = "El tipo de organización debe ser persona natural o persona jurídica"
 	ResponsabilidadFiscalInvalida  = "La responsabilidad fiscal no es válida"
 	ResponsabilidadFiscalRequerida = "Selecciona al menos una responsabilidad fiscal"
+
+	TerceroCuentaUsuario    = "No puedes enviar user_id y account al mismo tiempo"
+	TerceroCuentaCorreo     = "La cuenta de acceso necesita un correo: envíalo en account.email o en el correo del tercero"
+	TerceroCuentaContrasena = "El número de documento es demasiado corto para usarlo como contraseña: envía una contraseña manual"
+	TerceroUsuarioBloqueado = "No puedes cambiar el usuario vinculado de un tercero que ya tiene cuenta de acceso"
 )
