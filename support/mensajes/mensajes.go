@@ -12,6 +12,8 @@ const (
 	UsuarioDuplicado   = "El usuario ya está vinculado a otro tercero"
 	RolesRequeridos    = "El tercero debe tener al menos un rol"
 	DocumentoInvalido  = "El tipo de documento no es válido"
+	DocumentoDigitos   = "El campo :attribute debe tener entre :min y :max dígitos, solo números"
+	CelularDigitos     = "El campo :attribute debe tener exactamente 10 dígitos, solo números"
 	DigitoInvalido     = "El dígito de verificación debe estar entre 0 y 9"
 	DigitoEntero       = "El dígito de verificación debe ser un número entero"
 	MunicipioInvalido  = "El municipio no es válido"
@@ -24,7 +26,7 @@ const (
 	PasswordLarga      = "La contraseña es demasiado larga"
 	PasswordNoCoincide = "La confirmación de la contraseña no coincide"
 
-	EspecieInvalida        = "La especie debe ser perro, gato, ave, conejo, reptil u otro"
+	EspecieInvalida        = "La especie debe ser perro, gato, ave, conejo, reptil, hamster, cobaya, huron, tortuga, pez, cerdo, caballo, oveja, cabra, erizo u otro"
 	SexoInvalido           = "El sexo debe ser macho o hembra"
 	EstadoMascotaInvalido  = "El estado debe ser activa, inactiva o fallecida"
 	PropietarioInvalido    = "El propietario no es válido"
@@ -33,6 +35,7 @@ const (
 	PropietarioNoVinculado = "Tu usuario no está vinculado a un propietario"
 	PropietarioSoloAdmin   = "Solo el administrador puede cambiar el propietario"
 	MascotaFallecida       = "La mascota está fallecida y no se puede desactivar"
+	MascotaFallecidaEditar = "La mascota está fallecida y no se puede editar"
 	MicrochipDuplicado     = "El número de microchip ya está registrado"
 	FechaInvalida          = "La fecha de nacimiento no es válida"
 	FechaFutura            = "La fecha de nacimiento no puede ser futura"
@@ -69,6 +72,8 @@ const (
 	FechaDesdeInvalida         = "La fecha inicial no es válida"
 	FechaHastaInvalida         = "La fecha final no es válida"
 	RangoInvertido             = "La fecha inicial no puede ser mayor que la fecha final"
+	FechaCitaRequerida         = "La fecha de la cita es obligatoria"
+	FechaCitaInvalida          = "La fecha de la cita no es válida"
 
 	SKUDuplicado              = "El SKU ya está registrado"
 	TipoProductoInvalido      = "El tipo debe ser producto o servicio"
@@ -91,6 +96,7 @@ const (
 	StockNegativo             = "El stock no puede ser negativo"
 
 	CitaNoExiste            = "La cita no existe"
+	CitaInvalida            = "La cita no es válida"
 	CitaMascotaInvalida     = "La cita no corresponde a la mascota"
 	CitaVeterinarioInvalido = "La cita pertenece a otro veterinario"
 	CitaCerradaConsulta     = "No se puede registrar una consulta para una cita cerrada"

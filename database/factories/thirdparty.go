@@ -1,6 +1,7 @@
 package factories
 
 import (
+	"fmt"
 	"strings"
 
 	"go.laravel.com/factory"
@@ -17,11 +18,11 @@ var ThirdParty = factory.New(func(fake *factory.Faker) models.ThirdParty {
 	return models.ThirdParty{
 		IsOwner:        true,
 		DocumentType:   fake.Pick(models.DocumentCC, models.DocumentCE, models.DocumentTI, models.DocumentPPT, models.DocumentNIT),
-		DocumentNumber: fake.Unique().Alphanumeric(10),
+		DocumentNumber: fmt.Sprintf("10%08d", fake.Unique().Number(0, 99999999)),
 		DV:             &dv,
 		Name:           strings.ToUpper(fake.Name()),
 		Email:          &email,
-		Cellphone:      fake.PhoneNumber(),
+		Cellphone:      fmt.Sprintf("3%09d", fake.Number(0, 999999999)),
 		Street:         strings.ToUpper(fake.StreetAddress()),
 	}
 }).For("municipality", Municipality)

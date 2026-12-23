@@ -67,9 +67,13 @@ type historyEvent struct {
 }
 
 type historyResponse struct {
-	Pet     petResponse     `json:"pet"`
-	Summary summaryResponse `json:"summary"`
-	Events  []eventResponse `json:"events"`
+	Pet         petResponse     `json:"pet"`
+	Summary     summaryResponse `json:"summary"`
+	Events      []eventResponse `json:"events"`
+	CurrentPage int             `json:"current_page"`
+	LastPage    int             `json:"last_page"`
+	PerPage     int             `json:"per_page"`
+	Total       int             `json:"total"`
 }
 
 // Show arma la historia clinica de una mascota con consultas y preventivos
@@ -202,6 +206,16 @@ func Show(r *web.Request) *web.Response {
 		responses = append(responses, event.Response)
 	}
 
+	page := r.Page(services.From(r).PageSize)
+	perPage := max(page.Size, 1)
+	total := len(responses)
+	lastPage := max((total+perPage-1)/perPage, 1)
+	currentPage := min(max(page.Number, 1), lastPage)
+	start := (currentPage - 1) * perPage
+	end := min(start+perPage, total)
+	paged := make([]eventResponse, end-start)
+	copy(paged, responses[start:end])
+
 	ownerName := ""
 	if pet.Owner != nil {
 		ownerName = pet.Owner.Name
@@ -220,8 +234,12 @@ func Show(r *web.Request) *web.Response {
 			OwnerID:         pet.OwnerID,
 			OwnerName:       ownerName,
 		},
-		Summary: summary(consultations, treatments, location, today, threshold),
-		Events:  responses,
+		Summary:     summary(consultations, treatments, location, today, threshold),
+		Events:      paged,
+		CurrentPage: currentPage,
+		LastPage:    lastPage,
+		PerPage:     perPage,
+		Total:       total,
 	}})
 }
 

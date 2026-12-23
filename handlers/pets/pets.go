@@ -56,7 +56,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 		).Label("nombre"),
 		rule.Field(&f.Species,
 			rule.Required.Message(mensajes.Requerido),
-			rule.In(models.SpeciesPerro, models.SpeciesGato, models.SpeciesAve, models.SpeciesConejo, models.SpeciesReptil, models.SpeciesOtro).Message(mensajes.EspecieInvalida),
+			rule.In(models.AllSpecies...).Message(mensajes.EspecieInvalida),
 		).Label("especie"),
 		rule.Field(&f.Breed, rule.Max(255).Message(mensajes.Maximo)).Label("raza"),
 		rule.Field(&f.Sex,
@@ -108,7 +108,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 		).Label("nombre"),
 		rule.Field(&f.Species,
 			rule.Required.Message(mensajes.Requerido),
-			rule.In(models.SpeciesPerro, models.SpeciesGato, models.SpeciesAve, models.SpeciesConejo, models.SpeciesReptil, models.SpeciesOtro).Message(mensajes.EspecieInvalida),
+			rule.In(models.AllSpecies...).Message(mensajes.EspecieInvalida),
 		).Label("especie"),
 		rule.Field(&f.Breed, rule.Max(255).Message(mensajes.Maximo)).Label("raza"),
 		rule.Field(&f.Sex,
@@ -210,12 +210,11 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	if filters.Species != "" {
-		switch models.Species(filters.Species) {
-		case models.SpeciesPerro, models.SpeciesGato, models.SpeciesAve, models.SpeciesConejo, models.SpeciesReptil, models.SpeciesOtro:
-			query = query.WhereEq("species", filters.Species)
-		default:
+		species := models.Species(filters.Species)
+		if !species.Valid() {
 			return web.Abortf(http.StatusUnprocessableEntity, mensajes.EspecieInvalida)
 		}
+		query = query.WhereEq("species", filters.Species)
 	}
 
 	if filters.Status != "" {
@@ -322,6 +321,10 @@ func Update(r *web.Request) *web.Response {
 
 	if err := auth.Authorize(r, policies.UpdatePet(&pet)); err != nil {
 		return web.Fail(err)
+	}
+
+	if pet.Status == models.PetStatusFallecida {
+		return web.Abortf(http.StatusConflict, mensajes.MascotaFallecidaEditar)
 	}
 
 	form := UpdateRequest{pet: &pet}
