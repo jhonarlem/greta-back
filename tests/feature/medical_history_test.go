@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -247,6 +248,42 @@ func TestPetHistoryRejectsReversedRange(t *testing.T) {
 		GetJSON("/api/v1/pets/"+pet.ID.String()+"/history?from=2026-12-01&to=2026-01-01").
 		AssertUnprocessable().
 		AssertJSONPath("message", "La fecha inicial no puede ser mayor que la fecha final")
+}
+
+// La historia divide los eventos en paginas
+func TestPetHistoryPaginatesEvents(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet)
+	veterinarian := client.Create(factories.Veterinarian)
+
+	for i := 1; i <= 21; i++ {
+		createHistoryTreatment(
+			t,
+			client,
+			pet,
+			veterinarian,
+			fmt.Sprintf("VACUNA %02d", i),
+			fmt.Sprintf("2026-11-%02d", i),
+			"",
+		)
+	}
+
+	client.WithToken(token).
+		GetJSON("/api/v1/pets/"+pet.ID.String()+"/history?page=1").
+		AssertOK().
+		AssertJSONCount("data.events", 20).
+		AssertJSONPath("data.current_page", 1).
+		AssertJSONPath("data.last_page", 2).
+		AssertJSONPath("data.per_page", 20).
+		AssertJSONPath("data.total", 21)
+
+	client.WithToken(token).
+		GetJSON("/api/v1/pets/"+pet.ID.String()+"/history?page=2").
+		AssertOK().
+		AssertJSONCount("data.events", 1).
+		AssertJSONPath("data.current_page", 2).
+		AssertJSONPath("data.last_page", 2)
 }
 
 // Sin token no se puede ver la historia

@@ -161,7 +161,7 @@ func TestPetsRejectUnknownFilters(t *testing.T) {
 	client.WithToken(token).
 		GetJSON("/api/v1/pets?species=tiburon").
 		AssertUnprocessable().
-		AssertJSONPath("message", "La especie debe ser perro, gato, ave, conejo, reptil u otro")
+		AssertJSONPath("message", "La especie debe ser perro, gato, ave, conejo, reptil, hamster, cobaya, huron, tortuga, pez, cerdo, caballo, oveja, cabra, erizo u otro")
 
 	client.WithToken(token).
 		GetJSON("/api/v1/pets?status=perdida").

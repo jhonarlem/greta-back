@@ -211,3 +211,17 @@ func TestAdminsCanMarkPetsAsDeceased(t *testing.T) {
 		AssertOK().
 		AssertJSONPath("data.status", "fallecida")
 }
+
+// Una mascota fallecida ya no se puede editar
+func TestDeceasedPetsCannotBeUpdated(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	pet := client.Create(factories.Pet.State(factories.DeceasedPet))
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/pets/"+pet.ID.String(), map[string]any{
+			"name": "cambiada",
+		}).
+		AssertConflict().
+		AssertJSONPath("message", "La mascota está fallecida y no se puede editar")
+}
