@@ -28,7 +28,7 @@ func thirdPartyForUpdate(t *testing.T, client *laraveltest.Client) models.ThirdP
 		party.Email = new("juan@greta.com")
 		party.Street = "CALLE 1"
 		party.DocumentType = models.DocumentCC
-		party.DocumentNumber = "1001"
+		party.DocumentNumber = "10010"
 		party.Company = nil
 		party.DV = nil
 	})
@@ -135,7 +135,7 @@ func TestThirdPartiesUpdateRejectsDuplicatedDocuments(t *testing.T) {
 	party := thirdPartyForUpdate(t, client)
 
 	other := client.Create(factories.ThirdParty, func(other *models.ThirdParty) {
-		other.DocumentNumber = "2002"
+		other.DocumentNumber = "20020"
 	})
 
 	client.WithToken(token).
@@ -380,4 +380,40 @@ func TestThirdPartyUpdateBlocksLinkedUserChange(t *testing.T) {
 		"id":      party.ID,
 		"user_id": user.ID,
 	})
+}
+
+// El PATCH tambien valida que el documento sea numerico y el celular de 10 digitos
+func TestThirdPartyUpdateRejectsInvalidDocumentAndPhone(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	party := thirdPartyForUpdate(t, client)
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"document_number": "CC-123",
+		}).
+		AssertUnprocessable().
+		AssertJSONPath("errors.document_number.0", "El campo documento debe tener entre 5 y 15 dígitos, solo números")
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"cellphone": "30012345ab",
+		}).
+		AssertUnprocessable().
+		AssertJSONPath("errors.cellphone.0", "El campo celular debe tener exactamente 10 dígitos, solo números")
+
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"id":              party.ID,
+		"document_number": party.DocumentNumber,
+		"cellphone":       party.Cellphone,
+	})
+
+	client.WithToken(token).
+		PatchJSON("/api/v1/third-parties/"+party.ID.String(), map[string]any{
+			"document_number": "10020",
+			"cellphone":       "3011112222",
+		}).
+		AssertOK().
+		AssertJSONPath("data.document_number", "10020").
+		AssertJSONPath("data.cellphone", "3011112222")
 }

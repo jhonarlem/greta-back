@@ -1,7 +1,9 @@
 package feature_test
 
 import (
-	"strings"
+	"crypto/rand"
+	"encoding/binary"
+	"fmt"
 
 	"uuid"
 )
@@ -12,8 +14,11 @@ func testPassword() string {
 	return "test-" + uuid.NewV7().String()
 }
 
-// testDocumentNumber genera un documento distinto en cada prueba
+// testDocumentNumber genera un documento numerico distinto en cada prueba
 // Tambien evita dejar numeros fijos que GitGuardian pueda leer como secretos
 func testDocumentNumber() string {
-	return "10" + strings.ToUpper(strings.ReplaceAll(uuid.NewV7().String(), "-", ""))[:10]
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+
+	return fmt.Sprintf("10%08d", binary.BigEndian.Uint32(b[:])%100000000)
 }

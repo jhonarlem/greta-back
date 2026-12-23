@@ -16,7 +16,7 @@ func thirdPartyPayload(municipalityID string) map[string]any {
 	return map[string]any{
 		"is_owner":        true,
 		"document_type":   "CC",
-		"document_number": "1001",
+		"document_number": "10010",
 		"name":            "juan perez",
 		"email":           "JUAN@GRETA.COM",
 		"cellphone":       "3001234567",
@@ -43,7 +43,7 @@ func TestAdminsCanCreateThirdParties(t *testing.T) {
 		AssertJSONPath("data.is_owner", true)
 
 	client.AssertDatabaseHas("third_parties", db.Values{
-		"document_number": "1001",
+		"document_number": "10010",
 		"name":            "JUAN PEREZ",
 		"email":           "juan@greta.com",
 		"is_owner":        true,
@@ -60,7 +60,7 @@ func TestThirdPartiesCanBeCreatedWithSeveralRoles(t *testing.T) {
 	payload["is_owner"] = false
 	payload["is_supplier"] = true
 	payload["is_employee"] = true
-	payload["document_number"] = "9001"
+	payload["document_number"] = "90010"
 
 	client.WithToken(token).
 		PostJSON("/api/v1/third-parties", payload).
@@ -91,11 +91,11 @@ func TestThirdPartiesRejectDuplicatedDocuments(t *testing.T) {
 	token := adminToken(t, client)
 	municipality := client.Create(factories.Municipality)
 	client.Create(factories.ThirdParty.For("municipality", municipality), func(party *models.ThirdParty) {
-		party.DocumentNumber = "1001"
+		party.DocumentNumber = "10010"
 	})
 
 	payload := thirdPartyPayload(municipality.ID.String())
-	payload["document_number"] = "1001"
+	payload["document_number"] = "10010"
 
 	client.WithToken(token).
 		PostJSON("/api/v1/third-parties", payload).
@@ -182,7 +182,7 @@ func TestThirdPartiesRejectInvalidDV(t *testing.T) {
 
 	payload := thirdPartyPayload(municipality.ID.String())
 	payload["document_type"] = "NIT"
-	payload["document_number"] = "9003"
+	payload["document_number"] = "90030"
 	payload["company"] = "MI EMPRESA"
 	payload["dv"] = "abc"
 
@@ -200,7 +200,7 @@ func TestThirdPartiesRequireCompanyAndDVForNIT(t *testing.T) {
 
 	payload := thirdPartyPayload(municipality.ID.String())
 	payload["document_type"] = "NIT"
-	payload["document_number"] = "9002"
+	payload["document_number"] = "90020"
 
 	client.WithToken(token).
 		PostJSON("/api/v1/third-parties", payload).
@@ -446,7 +446,7 @@ func TestThirdPartiesRejectShortDocumentAsDerivedPassword(t *testing.T) {
 	municipality := client.Create(factories.Municipality)
 
 	payload := thirdPartyPayload(municipality.ID.String())
-	payload["document_number"] = "1001"
+	payload["document_number"] = "10010"
 	payload["account"] = map[string]any{}
 
 	client.WithToken(token).
@@ -562,7 +562,7 @@ func TestThirdPartiesWithManualPasswordAllowShortDocument(t *testing.T) {
 
 	password := testPassword()
 	payload := thirdPartyPayload(municipality.ID.String())
-	payload["document_number"] = "1001"
+	payload["document_number"] = "10010"
 	payload["email"] = "clave.manual@example.com"
 	payload["account"] = map[string]any{
 		"password":              password,
@@ -623,5 +623,54 @@ func TestThirdPartiesWithAccountRequirePasswordConfirmation(t *testing.T) {
 		})
 
 	client.AssertDatabaseCount("users", 1)
+	client.AssertDatabaseCount("third_parties", 0)
+}
+
+// El documento solo acepta digitos y entre 5 y 15 caracteres
+func TestThirdPartiesRejectInvalidDocumentNumber(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	municipality := client.Create(factories.Municipality)
+
+	for _, documentNumber := range []string{"ABC12345", "1234", "1234567890123456", "10203 4050"} {
+		payload := thirdPartyPayload(municipality.ID.String())
+		payload["document_number"] = documentNumber
+
+		client.WithToken(token).
+			PostJSON("/api/v1/third-parties", payload).
+			AssertUnprocessable().
+			AssertJSONPath("errors.document_number.0", "El campo documento debe tener entre 5 y 15 dígitos, solo números")
+	}
+
+	client.AssertDatabaseCount("third_parties", 0)
+
+	// Los bordes de 5 y 15 digitos son validos
+	short := thirdPartyPayload(municipality.ID.String())
+	short["document_number"] = "12345"
+	short["email"] = "corto@example.com"
+	client.WithToken(token).PostJSON("/api/v1/third-parties", short).AssertCreated()
+
+	long := thirdPartyPayload(municipality.ID.String())
+	long["document_number"] = "123456789012345"
+	long["email"] = "largo@example.com"
+	client.WithToken(token).PostJSON("/api/v1/third-parties", long).AssertCreated()
+}
+
+// El celular debe tener exactamente 10 digitos y sin letras
+func TestThirdPartiesRejectInvalidCellphone(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+	municipality := client.Create(factories.Municipality)
+
+	for _, cellphone := range []string{"30012345ab", "300123456", "30012345678", "300-123-4567"} {
+		payload := thirdPartyPayload(municipality.ID.String())
+		payload["cellphone"] = cellphone
+
+		client.WithToken(token).
+			PostJSON("/api/v1/third-parties", payload).
+			AssertUnprocessable().
+			AssertJSONPath("errors.cellphone.0", "El campo celular debe tener exactamente 10 dígitos, solo números")
+	}
+
 	client.AssertDatabaseCount("third_parties", 0)
 }

@@ -12,13 +12,52 @@ import (
 type Species string
 
 const (
-	SpeciesPerro  Species = "perro"
-	SpeciesGato   Species = "gato"
-	SpeciesAve    Species = "ave"
-	SpeciesConejo Species = "conejo"
-	SpeciesReptil Species = "reptil"
-	SpeciesOtro   Species = "otro"
+	SpeciesPerro   Species = "perro"
+	SpeciesGato    Species = "gato"
+	SpeciesAve     Species = "ave"
+	SpeciesConejo  Species = "conejo"
+	SpeciesReptil  Species = "reptil"
+	SpeciesHamster Species = "hamster"
+	SpeciesCobaya  Species = "cobaya"
+	SpeciesHuron   Species = "huron"
+	SpeciesTortuga Species = "tortuga"
+	SpeciesPez     Species = "pez"
+	SpeciesCerdo   Species = "cerdo"
+	SpeciesCaballo Species = "caballo"
+	SpeciesOveja   Species = "oveja"
+	SpeciesCabra   Species = "cabra"
+	SpeciesErizo   Species = "erizo"
+	SpeciesOtro    Species = "otro"
 )
+
+// AllSpecies concentra las especies aceptadas para validar y filtrar mascotas.
+var AllSpecies = []Species{
+	SpeciesPerro,
+	SpeciesGato,
+	SpeciesAve,
+	SpeciesConejo,
+	SpeciesReptil,
+	SpeciesHamster,
+	SpeciesCobaya,
+	SpeciesHuron,
+	SpeciesTortuga,
+	SpeciesPez,
+	SpeciesCerdo,
+	SpeciesCaballo,
+	SpeciesOveja,
+	SpeciesCabra,
+	SpeciesErizo,
+	SpeciesOtro,
+}
+
+func (s Species) Valid() bool {
+	for _, species := range AllSpecies {
+		if species == s {
+			return true
+		}
+	}
+	return false
+}
 
 type Sex string
 

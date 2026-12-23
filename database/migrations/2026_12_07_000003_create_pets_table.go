@@ -13,7 +13,7 @@ func createPetsTable(ctx context.Context) error {
 		table.UUID("id").Primary()
 		table.ForeignUUID("owner_id").References("third_parties").RestrictOnDelete()
 		table.String("name")
-		table.Enum("species", "perro", "gato", "ave", "conejo", "reptil", "otro")
+		table.Enum("species", "perro", "gato", "ave", "conejo", "reptil", "hamster", "cobaya", "huron", "tortuga", "pez", "cerdo", "caballo", "oveja", "cabra", "erizo", "otro")
 		table.String("breed").Nullable()
 		table.Enum("sex", "macho", "hembra")
 		table.Date("birth_date_approx").Nullable()
