@@ -10,7 +10,7 @@ import (
 	"app/models"
 )
 
-func productPrice(value int64) *int64 {
+func productPrice(value float64) *float64 {
 	return &value
 }
 
@@ -24,8 +24,8 @@ func products(ctx context.Context) error {
 		Kind          models.ProductKind
 		Category      models.ProductCategory
 		Unit          models.ProductUnit
-		PurchasePrice *int64
-		SalePrice     *int64
+		PurchasePrice *float64
+		SalePrice     *float64
 		TaxType       models.TaxType
 		TaxRate       int
 		TrackStock    bool

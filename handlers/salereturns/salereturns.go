@@ -3,7 +3,6 @@ package salereturns
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"sort"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"app/policies"
 	"app/services"
 	"app/support/mensajes"
+	"app/support/money"
 )
 
 type ItemRequest struct {
@@ -62,13 +62,13 @@ type itemResponse struct {
 	SKU         string          `json:"sku"`
 	Description string          `json:"description"`
 	Quantity    numeric.Decimal `json:"quantity"`
-	UnitPrice   int64           `json:"unit_price"`
-	Discount    int64           `json:"discount"`
+	UnitPrice   float64         `json:"unit_price"`
+	Discount    float64         `json:"discount"`
 	TaxType     models.TaxType  `json:"tax_type"`
 	TaxRate     int             `json:"tax_rate"`
-	BaseTotal   int64           `json:"base_total"`
-	TaxTotal    int64           `json:"tax_total"`
-	Total       int64           `json:"total"`
+	BaseTotal   float64         `json:"base_total"`
+	TaxTotal    float64         `json:"tax_total"`
+	Total       float64         `json:"total"`
 }
 
 type saleReturnResponse struct {
@@ -79,10 +79,10 @@ type saleReturnResponse struct {
 	SaleConsecutiveNumber string                      `json:"sale_consecutive_number"`
 	Reason                string                      `json:"reason"`
 	RefundMethod          string                      `json:"refund_method"`
-	RefundSubtotal        int64                       `json:"refund_subtotal"`
-	RefundDiscountTotal   int64                       `json:"refund_discount_total"`
-	RefundTaxTotal        int64                       `json:"refund_tax_total"`
-	RefundTotal           int64                       `json:"refund_total"`
+	RefundSubtotal        float64                     `json:"refund_subtotal"`
+	RefundDiscountTotal   float64                     `json:"refund_discount_total"`
+	RefundTaxTotal        float64                     `json:"refund_tax_total"`
+	RefundTotal           float64                     `json:"refund_total"`
 	IsElectronic          bool                        `json:"is_electronic"`
 	ElectronicStatus      models.ElectronicStatus     `json:"electronic_status"`
 	CorrectionConceptCode models.SaleReturnCorrection `json:"correction_concept_code"`
@@ -123,7 +123,7 @@ func toResponse(r *web.Request, saleReturn models.SaleReturn) saleReturnResponse
 		productID := uuid.Nil()
 		sku := ""
 		description := ""
-		unitPrice := int64(0)
+		unitPrice := 0.0
 		taxType := models.TaxExento
 		taxRate := 0
 		if item.SaleItem != nil {
@@ -137,8 +137,8 @@ func toResponse(r *web.Request, saleReturn models.SaleReturn) saleReturnResponse
 			}
 		}
 
-		gross := int64(math.Round(item.Quantity.Float64() * float64(unitPrice)))
-		discount := maxInt64(gross-item.Total, 0)
+		gross := money.Round(item.Quantity.Float64() * unitPrice)
+		discount := maxMoney(gross-item.Total, 0)
 
 		items = append(items, itemResponse{
 			ID:          item.ID,
@@ -311,7 +311,7 @@ func loadSaleReturn(ctx context.Context, id uuid.UUID) (models.SaleReturn, error
 		First(ctx)
 }
 
-func maxInt64(a, b int64) int64 {
+func maxMoney(a, b float64) float64 {
 	if a > b {
 		return a
 	}

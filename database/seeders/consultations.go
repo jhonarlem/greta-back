@@ -310,7 +310,7 @@ func createSeedConsultations(
 				return fmt.Errorf("no hay stock suficiente del producto %s para el seeder de consultas", line.SKU)
 			}
 
-			unitPrice := int64(0)
+			unitPrice := 0.0
 			if product.SalePrice != nil {
 				unitPrice = *product.SalePrice
 			}

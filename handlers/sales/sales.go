@@ -34,8 +34,8 @@ type IndexRequest struct {
 
 type PaymentRequest struct {
 	Method    models.PaymentMethod `json:"method"`
-	Amount    int64                `json:"amount"`
-	Received  *int64               `json:"received"`
+	Amount    float64              `json:"amount"`
+	Received  *float64             `json:"received"`
 	Reference *string              `json:"reference" transform:"uppercase"`
 }
 
@@ -54,9 +54,11 @@ func (f *PaymentRequest) Rules() validation.Rules {
 		).Invalid(mensajes.MetodoPagoInvalido).Label("método de pago"),
 		rule.Field(&f.Amount,
 			rule.Required.Message(mensajes.Requerido),
-			rule.Min(1).Message(mensajes.VentaMontoPago),
+			rule.DecimalBetween(0, 2).Message(mensajes.MontoDecimales),
+			rule.Min(0.01).Message(mensajes.VentaMontoPago),
 		).Invalid(mensajes.VentaMontoPago).Label("monto"),
 		rule.Field(&f.Received,
+			rule.DecimalBetween(0, 2).Message(mensajes.MontoDecimales),
 			rule.Min(0).Message(mensajes.VentaEfectivoRecibido),
 		).Invalid(mensajes.VentaEfectivoRecibido).Label("efectivo recibido"),
 		rule.Field(&f.Reference, rule.Max(255).Message(mensajes.Maximo)).Label("serial"),
@@ -66,7 +68,7 @@ func (f *PaymentRequest) Rules() validation.Rules {
 type ItemRequest struct {
 	ProductID uuid.UUID       `json:"product_id"`
 	Quantity  numeric.Decimal `json:"quantity"`
-	Discount  int64           `json:"discount"`
+	Discount  float64         `json:"discount"`
 }
 
 func (f *ItemRequest) Rules() validation.Rules {
@@ -82,6 +84,7 @@ func (f *ItemRequest) Rules() validation.Rules {
 			rule.Min(0.01).Message(mensajes.CantidadInvalida),
 		).Invalid(mensajes.CantidadNumero).Label("cantidad"),
 		rule.Field(&f.Discount,
+			rule.DecimalBetween(0, 2).Message(mensajes.DescuentoDecimales),
 			rule.Min(0).Message(mensajes.VentaDescuentoNegativo),
 		).Label("descuento"),
 	)
@@ -140,15 +143,15 @@ type itemResponse struct {
 	SKU                string          `json:"sku"`
 	Description        string          `json:"description"`
 	Quantity           numeric.Decimal `json:"quantity"`
-	UnitPrice          int64           `json:"unit_price"`
-	UnitCost           *int64          `json:"unit_cost"`
-	Discount           int64           `json:"discount"`
+	UnitPrice          float64         `json:"unit_price"`
+	UnitCost           *float64        `json:"unit_cost"`
+	Discount           float64         `json:"discount"`
 	DiscountRate       numeric.Decimal `json:"discount_rate"`
 	TaxType            models.TaxType  `json:"tax_type"`
 	TaxRate            int             `json:"tax_rate"`
-	BaseTotal          int64           `json:"base_total"`
-	TaxTotal           int64           `json:"tax_total"`
-	Total              int64           `json:"total"`
+	BaseTotal          float64         `json:"base_total"`
+	TaxTotal           float64         `json:"tax_total"`
+	Total              float64         `json:"total"`
 	ReturnedQuantity   numeric.Decimal `json:"returned_quantity"`
 	ReturnableQuantity numeric.Decimal `json:"returnable_quantity"`
 }
@@ -156,16 +159,16 @@ type itemResponse struct {
 type paymentResponse struct {
 	ID        uuid.UUID            `json:"id"`
 	Method    models.PaymentMethod `json:"method"`
-	Amount    int64                `json:"amount"`
-	Received  *int64               `json:"received"`
-	Change    *int64               `json:"change"`
+	Amount    float64              `json:"amount"`
+	Received  *float64             `json:"received"`
+	Change    *float64             `json:"change"`
 	Reference *string              `json:"reference"`
 }
 
 type returnSummaryResponse struct {
 	ID                uuid.UUID `json:"id"`
 	ConsecutiveNumber string    `json:"consecutive_number"`
-	RefundTotal       int64     `json:"refund_total"`
+	RefundTotal       float64   `json:"refund_total"`
 	CreatedAt         time.Time `json:"created_at"`
 }
 
@@ -203,11 +206,11 @@ type saleResponse struct {
 	ElectronicSentAt     *time.Time              `json:"electronic_sent_at"`
 	ElectronicAcceptedAt *time.Time              `json:"electronic_accepted_at"`
 	DueDate              *date.Date              `json:"due_date"`
-	Subtotal             int64                   `json:"subtotal"`
-	DiscountTotal        int64                   `json:"discount_total"`
-	TaxTotal             int64                   `json:"tax_total"`
-	Total                int64                   `json:"total"`
-	RefundedTotal        int64                   `json:"refunded_total"`
+	Subtotal             float64                 `json:"subtotal"`
+	DiscountTotal        float64                 `json:"discount_total"`
+	TaxTotal             float64                 `json:"tax_total"`
+	Total                float64                 `json:"total"`
+	RefundedTotal        float64                 `json:"refunded_total"`
 	VoidedByUserID       *uuid.UUID              `json:"voided_by_user_id"`
 	VoidedByName         string                  `json:"voided_by_name"`
 	VoidReason           *string                 `json:"void_reason"`
@@ -255,7 +258,7 @@ func toResponse(r *web.Request, sale models.Sale) saleResponse {
 	}
 
 	returned := make(map[uuid.UUID]numeric.Decimal)
-	var refundedTotal int64
+	var refundedTotal float64
 	returns := make([]returnSummaryResponse, 0, len(sale.Returns))
 	for _, saleReturn := range sale.Returns {
 		refundedTotal += saleReturn.RefundTotal

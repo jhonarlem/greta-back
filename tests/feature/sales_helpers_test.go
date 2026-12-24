@@ -51,7 +51,7 @@ func saleProduct(
 	t *testing.T,
 	client *laraveltest.Client,
 	stock int64,
-	salePrice int64,
+	salePrice float64,
 	taxType models.TaxType,
 	taxRate int,
 ) models.Product {
@@ -84,7 +84,7 @@ func createSaleConsultation(
 		factories.Consultation.For("pet", pet).For("veterinarian", veterinarian),
 	)
 
-	unitPrice := int64(0)
+	unitPrice := 0.0
 	if product.SalePrice != nil {
 		unitPrice = *product.SalePrice
 	}

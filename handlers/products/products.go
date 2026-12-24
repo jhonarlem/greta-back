@@ -35,8 +35,8 @@ type StoreRequest struct {
 	Kind          models.ProductKind     `json:"kind"`
 	Category      models.ProductCategory `json:"category"`
 	Unit          models.ProductUnit     `json:"unit"`
-	PurchasePrice *int64                 `json:"purchase_price"`
-	SalePrice     *int64                 `json:"sale_price"`
+	PurchasePrice *float64               `json:"purchase_price"`
+	SalePrice     *float64               `json:"sale_price"`
 	TaxType       models.TaxType         `json:"tax_type"`
 	TaxRate       int                    `json:"tax_rate"`
 	TrackStock    bool                   `json:"track_stock"`
@@ -50,7 +50,7 @@ func (f *StoreRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
 			model.Unique[models.Product]("sku").Message(mensajes.SKUDuplicado),
-		).Label("SKU"),
+		).Label("código de barras"),
 		rule.Field(&f.Name,
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
@@ -89,11 +89,13 @@ func (f *StoreRequest) Rules() validation.Rules {
 			).Message(mensajes.UnidadInvalida),
 		).Label("unidad"),
 		rule.Field(&f.PurchasePrice,
+			rule.DecimalBetween(0, 2).Message(mensajes.PrecioDecimales),
 			rule.Min(0).Message(mensajes.PrecioNegativo),
-		).Invalid(mensajes.PrecioEntero).Label("precio de compra"),
+		).Invalid(mensajes.PrecioInvalido).Label("precio de compra"),
 		rule.Field(&f.SalePrice,
+			rule.DecimalBetween(0, 2).Message(mensajes.PrecioDecimales),
 			rule.Min(0).Message(mensajes.PrecioNegativo),
-		).Invalid(mensajes.PrecioEntero).Label("precio de venta"),
+		).Invalid(mensajes.PrecioInvalido).Label("precio de venta"),
 		rule.Field(&f.TaxType,
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.TaxExento, models.TaxExcluido, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
@@ -121,8 +123,8 @@ type UpdateRequest struct {
 	Kind          validation.Sometimes[models.ProductKind]     `json:"kind"`
 	Category      validation.Sometimes[models.ProductCategory] `json:"category"`
 	Unit          validation.Sometimes[models.ProductUnit]     `json:"unit"`
-	PurchasePrice validation.Sometimes[*int64]                 `json:"purchase_price"`
-	SalePrice     validation.Sometimes[*int64]                 `json:"sale_price"`
+	PurchasePrice validation.Sometimes[*float64]               `json:"purchase_price"`
+	SalePrice     validation.Sometimes[*float64]               `json:"sale_price"`
 	TaxType       validation.Sometimes[models.TaxType]         `json:"tax_type"`
 	TaxRate       validation.Sometimes[int]                    `json:"tax_rate"`
 	TrackStock    validation.Sometimes[bool]                   `json:"track_stock"`
@@ -139,7 +141,7 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
 			model.Unique[models.Product]("sku").Ignore(f.product).Message(mensajes.SKUDuplicado),
-		).Label("SKU"),
+		).Label("código de barras"),
 		rule.Field(&f.Name,
 			rule.Required.Message(mensajes.Requerido),
 			rule.Max(255).Message(mensajes.Maximo),
@@ -178,11 +180,13 @@ func (f *UpdateRequest) Rules() validation.Rules {
 			).Message(mensajes.UnidadInvalida),
 		).Label("unidad"),
 		rule.Field(&f.PurchasePrice,
+			rule.DecimalBetween(0, 2).Message(mensajes.PrecioDecimales),
 			rule.Min(0).Message(mensajes.PrecioNegativo),
-		).Invalid(mensajes.PrecioEntero).Label("precio de compra"),
+		).Invalid(mensajes.PrecioInvalido).Label("precio de compra"),
 		rule.Field(&f.SalePrice,
+			rule.DecimalBetween(0, 2).Message(mensajes.PrecioDecimales),
 			rule.Min(0).Message(mensajes.PrecioNegativo),
-		).Invalid(mensajes.PrecioEntero).Label("precio de venta"),
+		).Invalid(mensajes.PrecioInvalido).Label("precio de venta"),
 		rule.Field(&f.TaxType,
 			rule.Required.Message(mensajes.Requerido),
 			rule.In(models.TaxExento, models.TaxExcluido, models.TaxGravado).Message(mensajes.TipoIvaInvalido),
@@ -212,8 +216,8 @@ type productResponse struct {
 	Kind          models.ProductKind     `json:"kind"`
 	Category      models.ProductCategory `json:"category"`
 	Unit          models.ProductUnit     `json:"unit"`
-	PurchasePrice *int64                 `json:"purchase_price"`
-	SalePrice     *int64                 `json:"sale_price"`
+	PurchasePrice *float64               `json:"purchase_price"`
+	SalePrice     *float64               `json:"sale_price"`
 	TaxType       models.TaxType         `json:"tax_type"`
 	TaxRate       int                    `json:"tax_rate"`
 	TrackStock    bool                   `json:"track_stock"`
@@ -489,8 +493,8 @@ func Destroy(r *web.Request) *web.Response {
 func validateProductRules(
 	kind models.ProductKind,
 	category models.ProductCategory,
-	purchasePrice *int64,
-	salePrice *int64,
+	purchasePrice *float64,
+	salePrice *float64,
 	taxType models.TaxType,
 	taxRate int,
 	trackStock bool,

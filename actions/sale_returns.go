@@ -3,7 +3,6 @@ package actions
 import (
 	"context"
 	"errors"
-	"math"
 	"sort"
 	"uuid"
 
@@ -12,6 +11,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
+	"app/support/money"
 	"app/support/sales"
 )
 
@@ -34,18 +34,18 @@ type SaleReturnItemInput struct {
 type saleReturnLine struct {
 	SaleItemID uuid.UUID
 	Quantity   numeric.Decimal
-	Discount   int64
-	BaseTotal  int64
-	TaxTotal   int64
-	Total      int64
+	Discount   float64
+	BaseTotal  float64
+	TaxTotal   float64
+	Total      float64
 }
 
 type returnedLine struct {
 	Quantity  numeric.Decimal
-	Discount  int64
-	BaseTotal int64
-	TaxTotal  int64
-	Total     int64
+	Discount  float64
+	BaseTotal float64
+	TaxTotal  float64
+	Total     float64
 }
 
 // CreateSaleReturn registra una devolucion parcial o total sin tocar la venta original
@@ -91,7 +91,7 @@ func CreateSaleReturn(
 		previous := returnedLines(sale.Returns)
 		lines := make([]saleReturnLine, 0, len(ids))
 		quantities := make(map[uuid.UUID]numeric.Decimal)
-		var refundSubtotal, refundDiscount, refundTax, refundTotal int64
+		var refundSubtotal, refundDiscount, refundTax, refundTotal float64
 
 		for _, saleItemID := range ids {
 			item, ok := itemsByID[saleItemID]
@@ -210,8 +210,8 @@ func returnedLines(returns []models.SaleReturn) map[uuid.UUID]returnedLine {
 			line.Total += item.Total
 
 			if item.SaleItem != nil {
-				gross := int64(math.Round(item.Quantity.Float64() * float64(item.SaleItem.UnitPrice)))
-				line.Discount += maxInt64(gross-item.Total, 0)
+				gross := money.Round(item.Quantity.Float64() * item.SaleItem.UnitPrice)
+				line.Discount = money.Round(line.Discount + maxMoney(gross-item.Total, 0))
 			}
 
 			lines[item.SaleItemID] = line
@@ -227,68 +227,68 @@ func buildSaleReturnLine(
 	previous returnedLine,
 	remaining numeric.Decimal,
 ) saleReturnLine {
-	gross := int64(math.Round(quantity.Float64() * float64(item.UnitPrice)))
+	gross := money.Round(quantity.Float64() * item.UnitPrice)
 	maxDiscount := gross
 
 	if quantity.Cmp(remaining) == 0 {
-		discount := maxInt64(item.Discount-previous.Discount, 0)
-		discount = minInt64(discount, maxDiscount)
+		discount := maxMoney(item.Discount-previous.Discount, 0)
+		discount = minMoney(discount, maxDiscount)
 
 		return saleReturnLine{
 			SaleItemID: item.ID,
 			Quantity:   quantity,
-			Discount:   discount,
-			BaseTotal:  maxInt64(item.BaseTotal-previous.BaseTotal, 0),
-			TaxTotal:   maxInt64(item.TaxTotal-previous.TaxTotal, 0),
-			Total:      maxInt64(item.Total-previous.Total, 0),
+			Discount:   money.Round(discount),
+			BaseTotal:  money.Round(maxMoney(item.BaseTotal-previous.BaseTotal, 0)),
+			TaxTotal:   money.Round(maxMoney(item.TaxTotal-previous.TaxTotal, 0)),
+			Total:      money.Round(maxMoney(item.Total-previous.Total, 0)),
 		}
 	}
 
-	discount := int64(0)
+	discount := 0.0
 	if item.Discount > 0 && item.Quantity.Cmp(numeric.Decimal{}) > 0 {
-		discount = int64(math.Round(float64(item.Discount) * quantity.Float64() / item.Quantity.Float64()))
+		discount = money.Round(item.Discount * quantity.Float64() / item.Quantity.Float64())
 	}
-	discount = minInt64(discount, item.Discount-previous.Discount)
-	discount = minInt64(discount, maxDiscount)
+	discount = minMoney(discount, item.Discount-previous.Discount)
+	discount = minMoney(discount, maxDiscount)
 
-	remainingBase := maxInt64(item.BaseTotal-previous.BaseTotal, 0)
-	remainingTax := maxInt64(item.TaxTotal-previous.TaxTotal, 0)
+	remainingBase := maxMoney(item.BaseTotal-previous.BaseTotal, 0)
+	remainingTax := maxMoney(item.TaxTotal-previous.TaxTotal, 0)
 
-	total := gross - discount
-	total = minInt64(total, item.Total-previous.Total)
-	total = maxInt64(total, 0)
+	total := money.Round(gross - discount)
+	total = minMoney(total, item.Total-previous.Total)
+	total = maxMoney(total, 0)
 
-	tax := int64(0)
+	tax := 0.0
 	if item.Total > 0 && item.TaxTotal > 0 {
-		tax = int64(math.Round(float64(total) * float64(item.TaxTotal) / float64(item.Total)))
+		tax = money.Round(total * item.TaxTotal / item.Total)
 	}
-	tax = minInt64(tax, remainingTax)
-	tax = minInt64(tax, total)
+	tax = minMoney(tax, remainingTax)
+	tax = minMoney(tax, total)
 
-	base := total - tax
+	base := money.Round(total - tax)
 	if base > remainingBase {
 		base = remainingBase
-		tax = total - base
+		tax = money.Round(total - base)
 	}
 
 	return saleReturnLine{
 		SaleItemID: item.ID,
 		Quantity:   quantity,
-		Discount:   maxInt64(discount, 0),
-		BaseTotal:  maxInt64(base, 0),
-		TaxTotal:   maxInt64(tax, 0),
-		Total:      maxInt64(total, 0),
+		Discount:   money.Round(maxMoney(discount, 0)),
+		BaseTotal:  money.Round(maxMoney(base, 0)),
+		TaxTotal:   money.Round(maxMoney(tax, 0)),
+		Total:      money.Round(maxMoney(total, 0)),
 	}
 }
 
-func minInt64(a, b int64) int64 {
+func minMoney(a, b float64) float64 {
 	if a < b {
 		return a
 	}
 	return b
 }
 
-func maxInt64(a, b int64) int64 {
+func maxMoney(a, b float64) float64 {
 	if a > b {
 		return a
 	}
