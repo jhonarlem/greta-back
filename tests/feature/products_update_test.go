@@ -65,7 +65,7 @@ func TestProductsUpdateRejectsDuplicateSKU(t *testing.T) {
 			"sku": "SKU-DOS",
 		}).
 		AssertUnprocessable().
-		AssertJSONPath("message", "El SKU ya está registrado")
+		AssertJSONPath("message", "El código de barras ya está registrado")
 }
 
 // Un producto se puede convertir en servicio limpiando el precio de compra

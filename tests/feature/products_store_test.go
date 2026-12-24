@@ -67,7 +67,7 @@ func TestProductsRejectDuplicateSKU(t *testing.T) {
 	client.WithToken(token).
 		PostJSON("/api/v1/products", productPayload("ali-001")).
 		AssertUnprocessable().
-		AssertJSONPath("message", "El SKU ya está registrado")
+		AssertJSONPath("message", "El código de barras ya está registrado")
 }
 
 // Un producto necesita precio de compra
@@ -206,4 +206,28 @@ func TestProductsStoreRequiresAuthentication(t *testing.T) {
 	client.PostJSON("/api/v1/products", map[string]any{}).
 		AssertUnauthorized().
 		AssertJSONPath("message", "No autenticado")
+}
+
+// Los precios aceptan centavos y rechazan mas de dos decimales
+func TestProductsAcceptDecimalPrices(t *testing.T) {
+	client := tests.New(t)
+	token := adminToken(t, client)
+
+	payload := productPayload("dec-001")
+	payload["purchase_price"] = 95000.5
+	payload["sale_price"] = 125000.75
+
+	client.WithToken(token).
+		PostJSON("/api/v1/products", payload).
+		AssertCreated().
+		AssertJSONPath("data.purchase_price", 95000.5).
+		AssertJSONPath("data.sale_price", 125000.75)
+
+	invalid := productPayload("dec-002")
+	invalid["sale_price"] = 125000.755
+
+	client.WithToken(token).
+		PostJSON("/api/v1/products", invalid).
+		AssertUnprocessable().
+		AssertJSONPath("message", "El precio solo puede tener dos decimales")
 }

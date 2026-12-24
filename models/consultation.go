@@ -46,7 +46,7 @@ type ConsultationProduct struct {
 	ConsultationID      uuid.UUID       `json:"consultation_id"`
 	ProductID           uuid.UUID       `json:"product_id"`
 	Quantity            numeric.Decimal `json:"quantity"`
-	UnitPrice           int64           `json:"unit_price"`
+	UnitPrice           float64         `json:"unit_price"`
 	AdministrationRoute *string         `json:"administration_route"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`

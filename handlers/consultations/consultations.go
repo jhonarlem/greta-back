@@ -3,7 +3,6 @@ package consultations
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"sort"
 	"time"
@@ -23,6 +22,7 @@ import (
 	"app/policies"
 	"app/services"
 	"app/support/mensajes"
+	"app/support/money"
 )
 
 var (
@@ -182,8 +182,8 @@ type consultationProductResponse struct {
 	ProductID           uuid.UUID       `json:"product_id"`
 	ProductName         string          `json:"product_name"`
 	Quantity            numeric.Decimal `json:"quantity"`
-	UnitPrice           int64           `json:"unit_price"`
-	Subtotal            int64           `json:"subtotal"`
+	UnitPrice           float64         `json:"unit_price"`
+	Subtotal            float64         `json:"subtotal"`
 	AdministrationRoute *string         `json:"administration_route"`
 }
 
@@ -221,7 +221,7 @@ type consultationResponse struct {
 	Observations     *string                       `json:"observations"`
 	Products         []consultationProductResponse `json:"products"`
 	Preventives      []preventiveTreatmentSummary  `json:"preventive_treatments"`
-	Total            int64                         `json:"total"`
+	Total            float64                       `json:"total"`
 	CreatedAt        time.Time                     `json:"created_at"`
 	UpdatedAt        time.Time                     `json:"updated_at"`
 }
@@ -246,14 +246,14 @@ func toResponse(r *web.Request, consultation models.Consultation) consultationRe
 	}
 
 	products := make([]consultationProductResponse, 0, len(consultation.Products))
-	var total int64
+	var total float64
 	for _, line := range consultation.Products {
 		productName := ""
 		if line.Product != nil {
 			productName = line.Product.Name
 		}
-		subtotal := int64(math.Round(line.Quantity.Float64() * float64(line.UnitPrice)))
-		total += subtotal
+		subtotal := money.Round(line.Quantity.Float64() * line.UnitPrice)
+		total = money.Round(total + subtotal)
 		products = append(products, consultationProductResponse{
 			ID:                  line.ID,
 			ProductID:           line.ProductID,
@@ -568,7 +568,7 @@ func Store(r *web.Request) *web.Response {
 
 		for _, line := range lines {
 			product := lockedProducts[line.ProductID]
-			unitPrice := int64(0)
+			unitPrice := 0.0
 			if product.SalePrice != nil {
 				unitPrice = *product.SalePrice
 			}

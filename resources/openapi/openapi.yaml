@@ -2352,12 +2352,12 @@ components:
         unit:
           $ref: '#/components/schemas/ProductUnit'
         purchase_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         sale_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         tax_type:
           $ref: '#/components/schemas/TaxType'
@@ -2399,12 +2399,12 @@ components:
         unit:
           $ref: '#/components/schemas/ProductUnit'
         purchase_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         sale_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         tax_type:
           $ref: '#/components/schemas/TaxType'
@@ -2436,12 +2436,12 @@ components:
         unit:
           $ref: '#/components/schemas/ProductUnit'
         purchase_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         sale_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         tax_type:
           $ref: '#/components/schemas/TaxType'
@@ -2482,11 +2482,11 @@ components:
         quantity:
           type: string
         unit_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
         subtotal:
-          type: integer
-          format: int64
+          type: number
+          format: double
         administration_route:
           type: string
           nullable: true
@@ -2548,8 +2548,8 @@ components:
           items:
             $ref: '#/components/schemas/ConsultationProduct'
         total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         created_at:
           type: string
           format: date-time
@@ -2949,11 +2949,11 @@ components:
         method:
           $ref: '#/components/schemas/PaymentMethod'
         amount:
-          type: integer
-          format: int64
+          type: number
+          format: double
         received:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         reference:
           type: string
@@ -2969,8 +2969,8 @@ components:
           type: string
           example: "1.00"
         discount:
-          type: integer
-          format: int64
+          type: number
+          format: double
           default: 0
       required: [product_id, quantity]
     SaleStore:
@@ -3034,15 +3034,15 @@ components:
         quantity:
           type: string
         unit_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
         unit_cost:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         discount:
-          type: integer
-          format: int64
+          type: number
+          format: double
         discount_rate:
           type: string
         tax_type:
@@ -3050,14 +3050,14 @@ components:
         tax_rate:
           type: integer
         base_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         tax_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         returned_quantity:
           type: string
         returnable_quantity:
@@ -3071,15 +3071,15 @@ components:
         method:
           $ref: '#/components/schemas/PaymentMethod'
         amount:
-          type: integer
-          format: int64
+          type: number
+          format: double
         received:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         change:
-          type: integer
-          format: int64
+          type: number
+          format: double
           nullable: true
         reference:
           type: string
@@ -3094,8 +3094,8 @@ components:
           type: string
           example: DEV-0001
         refund_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         created_at:
           type: string
           format: date-time
@@ -3188,17 +3188,17 @@ components:
           format: date
           nullable: true
         subtotal:
-          type: integer
-          format: int64
+          type: number
+          format: double
         discount_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         tax_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         refunded_total:
           type: integer
           format: int64
@@ -3278,24 +3278,24 @@ components:
         quantity:
           type: string
         unit_price:
-          type: integer
-          format: int64
+          type: number
+          format: double
         discount:
-          type: integer
-          format: int64
+          type: number
+          format: double
         tax_type:
           $ref: '#/components/schemas/TaxType'
         tax_rate:
           type: integer
         base_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         tax_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         total:
-          type: integer
-          format: int64
+          type: number
+          format: double
     SaleReturn:
       type: object
       properties:
@@ -3322,17 +3322,17 @@ components:
           type: string
           example: efectivo
         refund_subtotal:
-          type: integer
-          format: int64
+          type: number
+          format: double
         refund_discount_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         refund_tax_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         refund_total:
-          type: integer
-          format: int64
+          type: number
+          format: double
         correction_concept_code:
           type: integer
           enum: [1, 2]

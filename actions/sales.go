@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"sort"
 	"uuid"
 
@@ -14,6 +13,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
+	"app/support/money"
 	"app/support/sales"
 )
 
@@ -48,13 +48,13 @@ func (e InsufficientSaleStockError) Error() string {
 type SaleItemInput struct {
 	ProductID uuid.UUID
 	Quantity  numeric.Decimal
-	Discount  int64
+	Discount  float64
 }
 
 type SalePaymentInput struct {
 	Method    models.PaymentMethod
-	Amount    int64
-	Received  *int64
+	Amount    float64
+	Received  *float64
 	Reference *string
 }
 
@@ -71,22 +71,22 @@ type saleLine struct {
 	ProductID    uuid.UUID
 	Description  string
 	Quantity     numeric.Decimal
-	UnitPrice    int64
-	UnitCost     *int64
-	Discount     int64
+	UnitPrice    float64
+	UnitCost     *float64
+	Discount     float64
 	DiscountRate numeric.Decimal
 	TaxType      models.TaxType
 	TaxRate      int
-	BaseTotal    int64
-	TaxTotal     int64
-	Total        int64
+	BaseTotal    float64
+	TaxTotal     float64
+	Total        float64
 }
 
 type salePaymentRow struct {
 	Method    models.PaymentMethod
-	Amount    int64
-	Received  *int64
-	Change    *int64
+	Amount    float64
+	Received  *float64
+	Change    *float64
 	Reference *string
 }
 
@@ -392,13 +392,17 @@ func createSale(
 	settings models.ClinicSetting,
 	input SaleInput,
 ) (models.Sale, error) {
-	var subtotal, discountTotal, taxTotal, total int64
+	var subtotal, discountTotal, taxTotal, total float64
 	for _, line := range lines {
 		subtotal += line.BaseTotal
 		discountTotal += line.Discount
 		taxTotal += line.TaxTotal
 		total += line.Total
 	}
+	subtotal = money.Round(subtotal)
+	discountTotal = money.Round(discountTotal)
+	taxTotal = money.Round(taxTotal)
+	total = money.Round(total)
 
 	paymentRows, err := buildSalePayments(input.Payments, total)
 	if err != nil {
@@ -521,26 +525,28 @@ func customerSnapshot(owner *models.ThirdParty) *db.JSON[map[string]any] {
 	return &value
 }
 
-func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentRow, error) {
-	var sum int64
+func buildSalePayments(payments []SalePaymentInput, total float64) ([]salePaymentRow, error) {
+	var sum float64
 	rows := make([]salePaymentRow, 0, len(payments))
 	for _, payment := range payments {
-		if payment.Amount <= 0 {
+		amount := money.Round(payment.Amount)
+		if amount <= 0 {
 			return nil, ErrSalePaymentAmount
 		}
 
 		row := salePaymentRow{
 			Method: payment.Method,
-			Amount: payment.Amount,
+			Amount: amount,
 		}
 
 		switch payment.Method {
 		case models.PaymentEfectivo:
-			if payment.Received == nil || *payment.Received < payment.Amount {
+			if payment.Received == nil || *payment.Received < amount {
 				return nil, ErrSaleCashReceived
 			}
-			change := *payment.Received - payment.Amount
-			row.Received = payment.Received
+			received := money.Round(*payment.Received)
+			change := money.Round(received - amount)
+			row.Received = &received
 			row.Change = &change
 		case models.PaymentTransferencia:
 			if payment.Reference == nil || *payment.Reference == "" {
@@ -551,11 +557,11 @@ func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentR
 			row.Reference = payment.Reference
 		}
 
-		sum += payment.Amount
+		sum += amount
 		rows = append(rows, row)
 	}
 
-	if sum != total {
+	if !money.Equal(sum, total) {
 		return nil, ErrSalePaymentsTotal
 	}
 
@@ -565,11 +571,13 @@ func buildSalePayments(payments []SalePaymentInput, total int64) ([]salePaymentR
 func buildSaleLine(
 	product models.Product,
 	quantity numeric.Decimal,
-	unitPrice int64,
-	discount int64,
+	unitPrice float64,
+	discount float64,
 	taxResponsible bool,
 ) (saleLine, error) {
-	gross := int64(math.Round(quantity.Float64() * float64(unitPrice)))
+	unitPrice = money.Round(unitPrice)
+	discount = money.Round(discount)
+	gross := money.Round(quantity.Float64() * unitPrice)
 	if discount < 0 || discount > gross {
 		return saleLine{}, ErrSaleDiscount
 	}

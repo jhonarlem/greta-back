@@ -17,10 +17,10 @@ type SaleReturn struct {
 	ReferenceCode         *string                  `json:"reference_code"`
 	SaleID                uuid.UUID                `json:"sale_id"`
 	Reason                string                   `json:"reason"`
-	RefundSubtotal        int64                    `json:"refund_subtotal"`
-	RefundDiscountTotal   int64                    `json:"refund_discount_total"`
-	RefundTaxTotal        int64                    `json:"refund_tax_total"`
-	RefundTotal           int64                    `json:"refund_total"`
+	RefundSubtotal        float64                  `json:"refund_subtotal"`
+	RefundDiscountTotal   float64                  `json:"refund_discount_total"`
+	RefundTaxTotal        float64                  `json:"refund_tax_total"`
+	RefundTotal           float64                  `json:"refund_total"`
 	IsElectronic          bool                     `json:"is_electronic" db:",default"`
 	ElectronicStatus      ElectronicStatus         `json:"electronic_status" db:",default"`
 	CorrectionConceptCode SaleReturnCorrection     `json:"correction_concept_code"`
@@ -75,9 +75,9 @@ type SaleReturnItem struct {
 	SaleReturnID uuid.UUID       `json:"sale_return_id"`
 	SaleItemID   uuid.UUID       `json:"sale_item_id"`
 	Quantity     numeric.Decimal `json:"quantity"`
-	BaseTotal    int64           `json:"base_total"`
-	TaxTotal     int64           `json:"tax_total"`
-	Total        int64           `json:"total"`
+	BaseTotal    float64         `json:"base_total"`
+	TaxTotal     float64         `json:"tax_total"`
+	Total        float64         `json:"total"`
 	CreatedAt    time.Time       `json:"created_at"`
 	UpdatedAt    time.Time       `json:"updated_at"`
 

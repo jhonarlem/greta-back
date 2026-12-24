@@ -23,6 +23,7 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000007_create_sale_return_items_table", Run: createSaleReturnItemsTable},
 	{Name: "2026_12_10_000001_add_sales_issued_by_user_index", Run: addSalesIssuedByUserIndex},
 	{Name: "2026_12_21_000001_expand_pets_species", Run: expandPetsSpecies},
+	{Name: "2026_12_23_000001_convert_money_columns_to_decimal", Run: convertMoneyColumnsToDecimal},
 	{Name: "0001_01_01_000001_create_cache_table", Run: createCacheTable},
 	{Name: "0001_01_01_000002_create_jobs_table", Run: createJobsTable},
 }
