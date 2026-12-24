@@ -12,8 +12,8 @@ import (
 // Product crea un producto inventariable de ejemplo
 // El estado de servicio cambia las reglas para probar consultas y examenes
 var Product = factory.New(func(fake *factory.Faker) models.Product {
-	purchase := int64(fake.Number(5000, 100000))
-	sale := purchase + int64(fake.Number(2000, 50000))
+	purchase := float64(fake.Number(5000, 100000))
+	sale := purchase + float64(fake.Number(2000, 50000))
 
 	return models.Product{
 		SKU:           strings.ToUpper(fake.Unique().Alphanumeric(8)),
@@ -33,7 +33,7 @@ var Product = factory.New(func(fake *factory.Faker) models.Product {
 })
 
 func ServiceProduct(_ *factory.Faker, product *models.Product) {
-	sale := int64(50000)
+	sale := 50000.0
 	product.Kind = models.ProductKindServicio
 	product.Category = models.ProductCategoryConsulta
 	product.Unit = models.ProductUnitSesion

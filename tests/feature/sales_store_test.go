@@ -37,9 +37,9 @@ func TestVetsCanSellConsultations(t *testing.T) {
 		AssertJSONPath("data.owner.document_number", owner.DocumentNumber).
 		AssertJSONPath("data.status", "pagado").
 		AssertJSONPath("data.payment_type", "efectivo").
-		AssertJSONPath("data.subtotal", 25210).
+		AssertJSONPath("data.subtotal", 25210.08).
 		AssertJSONPath("data.discount_total", 0).
-		AssertJSONPath("data.tax_total", 4790).
+		AssertJSONPath("data.tax_total", 4789.92).
 		AssertJSONPath("data.total", 30000).
 		AssertJSONPath("data.is_electronic", false).
 		AssertJSONPath("data.electronic_status", "no_aplica").
@@ -55,8 +55,8 @@ func TestVetsCanSellConsultations(t *testing.T) {
 		AssertJSONPath("data.items.0.discount_rate", "0.00").
 		AssertJSONPath("data.items.0.tax_type", "gravado").
 		AssertJSONPath("data.items.0.tax_rate", 19).
-		AssertJSONPath("data.items.0.base_total", 25210).
-		AssertJSONPath("data.items.0.tax_total", 4790).
+		AssertJSONPath("data.items.0.base_total", 25210.08).
+		AssertJSONPath("data.items.0.tax_total", 4789.92).
 		AssertJSONPath("data.items.0.total", 30000).
 		AssertJSONCount("data.payments", 1).
 		AssertJSONPath("data.payments.0.method", "efectivo").
@@ -88,8 +88,8 @@ func TestDirectSalesToRegisteredOwnersDecrementStock(t *testing.T) {
 		AssertJSONPath("data.owner_id", party.ID.String()).
 		AssertJSONPath("data.owner.name", party.Name).
 		AssertJSONPath("data.payment_type", "tarjeta").
-		AssertJSONPath("data.subtotal", 33613).
-		AssertJSONPath("data.tax_total", 6387).
+		AssertJSONPath("data.subtotal", 33613.45).
+		AssertJSONPath("data.tax_total", 6386.55).
 		AssertJSONPath("data.total", 40000).
 		AssertJSONCount("data.payments", 1).
 		AssertJSONPath("data.payments.0.method", "tarjeta").
@@ -380,8 +380,8 @@ func TestSalesCalculateDiscountsWithTax(t *testing.T) {
 		PostJSON("/api/v1/sales", payload).
 		AssertCreated().
 		AssertJSONPath("data.discount_total", 1000).
-		AssertJSONPath("data.subtotal", 7563).
-		AssertJSONPath("data.tax_total", 1437).
+		AssertJSONPath("data.subtotal", 7563.03).
+		AssertJSONPath("data.tax_total", 1436.97).
 		AssertJSONPath("data.total", 9000).
 		AssertJSONPath("data.items.0.discount", 1000).
 		AssertJSONPath("data.items.0.discount_rate", "10.00")

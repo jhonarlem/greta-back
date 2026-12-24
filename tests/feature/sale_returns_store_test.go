@@ -39,9 +39,9 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.sale_consecutive_number", "POS-0001").
 		AssertJSONPath("data.reason", "PRODUCTO VENCIDO").
 		AssertJSONPath("data.refund_method", "efectivo").
-		AssertJSONPath("data.refund_subtotal", 24369).
+		AssertJSONPath("data.refund_subtotal", 24369.75).
 		AssertJSONPath("data.refund_discount_total", 1000).
-		AssertJSONPath("data.refund_tax_total", 4631).
+		AssertJSONPath("data.refund_tax_total", 4630.25).
 		AssertJSONPath("data.refund_total", 29000).
 		AssertJSONPath("data.correction_concept_code", 1).
 		AssertJSONPath("data.customization_id", 20).
@@ -58,8 +58,8 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		AssertJSONPath("data.items.0.discount", 1000).
 		AssertJSONPath("data.items.0.tax_type", "gravado").
 		AssertJSONPath("data.items.0.tax_rate", 19).
-		AssertJSONPath("data.items.0.base_total", 24369).
-		AssertJSONPath("data.items.0.tax_total", 4631).
+		AssertJSONPath("data.items.0.base_total", 24369.75).
+		AssertJSONPath("data.items.0.tax_total", 4630.25).
 		AssertJSONPath("data.items.0.total", 29000)
 
 	first, err := model.Query[models.SaleReturn]().
@@ -100,9 +100,9 @@ func TestPartialSaleReturnsRefundProportionallyAndKeepTheSalePaid(t *testing.T) 
 		PostJSON("/api/v1/sales/"+sale.ID.String()+"/returns", saleReturnPayload("segunda parte", saleReturnLine(line.ID.String(), 1))).
 		AssertCreated().
 		AssertJSONPath("data.consecutive_number", "NC-0002").
-		AssertJSONPath("data.refund_subtotal", 24370).
+		AssertJSONPath("data.refund_subtotal", 24369.75).
 		AssertJSONPath("data.refund_discount_total", 1000).
-		AssertJSONPath("data.refund_tax_total", 4630).
+		AssertJSONPath("data.refund_tax_total", 4630.25).
 		AssertJSONPath("data.refund_total", 29000).
 		AssertJSONPath("data.correction_concept_code", 1)
 
@@ -149,8 +149,8 @@ func TestSaleReturnsGroupRepeatedLines(t *testing.T) {
 		AssertCreated().
 		AssertJSONCount("data.items", 1).
 		AssertJSONPath("data.items.0.quantity", "1.00").
-		AssertJSONPath("data.refund_subtotal", 25210).
-		AssertJSONPath("data.refund_tax_total", 4790).
+		AssertJSONPath("data.refund_subtotal", 25210.08).
+		AssertJSONPath("data.refund_tax_total", 4789.92).
 		AssertJSONPath("data.refund_total", 30000).
 		AssertJSONPath("data.correction_concept_code", 2).
 		AssertJSONPath("data.correction_concept_name", "Anulación de factura electrónica")

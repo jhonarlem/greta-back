@@ -107,10 +107,10 @@ type Sale struct {
 	ElectronicResponse   *db.JSON[map[string]any] `json:"electronic_response"`
 	DueDate              *date.Date               `json:"due_date"`
 	Status               SaleStatus               `json:"status" db:",default"`
-	Subtotal             int64                    `json:"subtotal"`
-	DiscountTotal        int64                    `json:"discount_total"`
-	TaxTotal             int64                    `json:"tax_total"`
-	Total                int64                    `json:"total"`
+	Subtotal             float64                  `json:"subtotal"`
+	DiscountTotal        float64                  `json:"discount_total"`
+	TaxTotal             float64                  `json:"tax_total"`
+	Total                float64                  `json:"total"`
 	CustomerSnapshot     *db.JSON[map[string]any] `json:"customer_snapshot"`
 	VoidedByUserID       *uuid.UUID               `json:"voided_by_user_id"`
 	VoidReason           *string                  `json:"void_reason"`
@@ -140,15 +140,15 @@ type SaleItem struct {
 	ProductID    uuid.UUID       `json:"product_id"`
 	Description  string          `json:"description"`
 	Quantity     numeric.Decimal `json:"quantity"`
-	UnitPrice    int64           `json:"unit_price"`
-	UnitCost     *int64          `json:"unit_cost"`
-	Discount     int64           `json:"discount"`
+	UnitPrice    float64         `json:"unit_price"`
+	UnitCost     *float64        `json:"unit_cost"`
+	Discount     float64         `json:"discount"`
 	DiscountRate numeric.Decimal `json:"discount_rate"`
 	TaxType      TaxType         `json:"tax_type"`
 	TaxRate      int             `json:"tax_rate"`
-	BaseTotal    int64           `json:"base_total"`
-	TaxTotal     int64           `json:"tax_total"`
-	Total        int64           `json:"total"`
+	BaseTotal    float64         `json:"base_total"`
+	TaxTotal     float64         `json:"tax_total"`
+	Total        float64         `json:"total"`
 	CreatedAt    time.Time       `json:"created_at"`
 	UpdatedAt    time.Time       `json:"updated_at"`
 
@@ -164,9 +164,9 @@ type SalePayment struct {
 	ID        uuid.UUID     `json:"id"`
 	SaleID    uuid.UUID     `json:"sale_id"`
 	Method    PaymentMethod `json:"method"`
-	Amount    int64         `json:"amount"`
-	Received  *int64        `json:"received"`
-	Change    *int64        `json:"change"`
+	Amount    float64       `json:"amount"`
+	Received  *float64      `json:"received"`
+	Change    *float64      `json:"change"`
 	Reference *string       `json:"reference"`
 	CreatedAt time.Time     `json:"created_at"`
 	UpdatedAt time.Time     `json:"updated_at"`

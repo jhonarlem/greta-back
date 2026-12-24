@@ -55,7 +55,7 @@ const (
 )
 
 // Product es lo que se vende o se usa en la clinica
-// PurchasePrice y SalePrice guardan pesos enteros con IVA incluido
+// PurchasePrice y SalePrice guardan precios con dos decimales en pesos con IVA incluido
 // TrackStock dice si lleva inventario y MinimumStock dispara el aviso de stock bajo
 type Product struct {
 	ID            uuid.UUID       `json:"id"`
@@ -65,8 +65,8 @@ type Product struct {
 	Kind          ProductKind     `json:"kind"`
 	Category      ProductCategory `json:"category"`
 	Unit          ProductUnit     `json:"unit"`
-	PurchasePrice *int64          `json:"purchase_price"`
-	SalePrice     *int64          `json:"sale_price"`
+	PurchasePrice *float64        `json:"purchase_price"`
+	SalePrice     *float64        `json:"sale_price"`
 	TaxType       TaxType         `json:"tax_type"`
 	TaxRate       int             `json:"tax_rate"`
 	TrackStock    bool            `json:"track_stock"`

@@ -2,38 +2,39 @@ package sales
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"uuid"
 
 	"go.laravel.com/numeric"
 
 	"app/models"
+	"app/support/money"
 )
 
 // LineTotals separa bruto descuento base IVA y total de una linea
 // Los precios de los productos ya incluyen IVA, entonces la base se despeja
 type LineTotals struct {
-	Gross    int64
-	Discount int64
-	Base     int64
-	Tax      int64
-	Total    int64
+	Gross    float64
+	Discount float64
+	Base     float64
+	Tax      float64
+	Total    float64
 }
 
 // Line calcula el total de una linea con descuento e IVA incluido
 func Line(
 	quantity numeric.Decimal,
-	unitPrice int64,
-	discount int64,
+	unitPrice float64,
+	discount float64,
 	taxType models.TaxType,
 	taxRate int,
 	taxResponsible bool,
 ) LineTotals {
-	gross := int64(math.Round(quantity.Float64() * float64(unitPrice)))
+	gross := money.Round(quantity.Float64() * unitPrice)
 	if gross < 0 {
 		gross = 0
 	}
+	discount = money.Round(discount)
 	if discount < 0 {
 		discount = 0
 	}
@@ -41,30 +42,31 @@ func Line(
 		discount = gross
 	}
 
-	total := gross - discount
+	total := money.Round(gross - discount)
 	if !taxResponsible || taxType != models.TaxGravado || taxRate <= 0 {
 		return LineTotals{Gross: gross, Discount: discount, Base: total, Tax: 0, Total: total}
 	}
 
-	tax := int64(math.Round(float64(total) * float64(taxRate) / float64(100+taxRate)))
+	tax := money.Round(total * float64(taxRate) / float64(100+taxRate))
+	base := money.Round(total - tax)
 
 	return LineTotals{
 		Gross:    gross,
 		Discount: discount,
-		Base:     total - tax,
+		Base:     base,
 		Tax:      tax,
 		Total:    total,
 	}
 }
 
 // DiscountRate devuelve el porcentaje del descuento con dos decimales
-func DiscountRate(gross, discount int64) numeric.Decimal {
+func DiscountRate(gross, discount float64) numeric.Decimal {
 	if gross <= 0 {
 		return numeric.Decimal{}
 	}
 
-	rate := float64(discount) / float64(gross) * 100
-	rate = math.Round(rate*100) / 100
+	rate := discount / gross * 100
+	rate = float64(money.Round(rate))
 
 	return numeric.MustParse(fmt.Sprintf("%.2f", rate))
 }

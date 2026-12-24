@@ -3,7 +3,6 @@ package seeders
 import (
 	"context"
 	"fmt"
-	"math"
 	"time"
 	"uuid"
 
@@ -13,20 +12,21 @@ import (
 	"go.laravel.com/numeric"
 
 	"app/models"
+	"app/support/money"
 	salesupport "app/support/sales"
 )
 
 type seedSaleItem struct {
 	SKU      string
 	Quantity numeric.Decimal
-	Discount int64
+	Discount float64
 }
 
 type seedSalePayment struct {
 	Method    models.PaymentMethod
-	Amount    int64
-	Received  *int64
-	Change    *int64
+	Amount    float64
+	Received  *float64
+	Change    *float64
 	Reference *string
 }
 
@@ -45,15 +45,15 @@ type seedSaleLine struct {
 	ProductID    uuid.UUID
 	Description  string
 	Quantity     numeric.Decimal
-	UnitPrice    int64
-	UnitCost     *int64
-	Discount     int64
+	UnitPrice    float64
+	UnitCost     *float64
+	Discount     float64
 	DiscountRate numeric.Decimal
 	TaxType      models.TaxType
 	TaxRate      int
-	BaseTotal    int64
-	TaxTotal     int64
-	Total        int64
+	BaseTotal    float64
+	TaxTotal     float64
+	Total        float64
 }
 
 // sales deja diez ventas de ejemplo: tres de consulta y siete de mostrador
@@ -153,10 +153,10 @@ func sales(ctx context.Context) error {
 		productsByID[product.ID] = product
 	}
 
-	received30 := int64(50000)
-	received120 := int64(150000)
-	received20 := int64(25000)
-	received50 := int64(50000)
+	received30 := 50000.0
+	received120 := 150000.0
+	received20 := 25000.0
+	received50 := 50000.0
 	auth1 := "AUTH-0001"
 	auth2 := "AUTH-0002"
 	auth3 := "AUTH-0003"
@@ -335,13 +335,18 @@ func sales(ctx context.Context) error {
 				}
 			}
 
-			var subtotal, discountTotal, taxTotal, total int64
+			var subtotal, discountTotal, taxTotal, total float64
 			for _, line := range lines {
 				subtotal += line.BaseTotal
 				discountTotal += line.Discount
 				taxTotal += line.TaxTotal
 				total += line.Total
 			}
+
+			subtotal = money.Round(subtotal)
+			discountTotal = money.Round(discountTotal)
+			taxTotal = money.Round(taxTotal)
+			total = money.Round(total)
 
 			payments, err := buildSeedSalePayments(item.Payments, total)
 			if err != nil {
@@ -493,11 +498,13 @@ func seedCustomerSnapshot(party models.ThirdParty) *db.JSON[map[string]any] {
 func buildSeedSaleLine(
 	product models.Product,
 	quantity numeric.Decimal,
-	unitPrice int64,
-	discount int64,
+	unitPrice float64,
+	discount float64,
 	taxResponsible bool,
 ) (seedSaleLine, error) {
-	gross := int64(math.Round(quantity.Float64() * float64(unitPrice)))
+	unitPrice = money.Round(unitPrice)
+	discount = money.Round(discount)
+	gross := money.Round(quantity.Float64() * unitPrice)
 	if discount < 0 || discount > gross {
 		return seedSaleLine{}, fmt.Errorf("descuento invalido para el producto %s", product.SKU)
 	}
@@ -522,26 +529,30 @@ func buildSeedSaleLine(
 
 func buildSeedSalePayments(
 	seed []seedSalePayment,
-	total int64,
+	total float64,
 ) ([]seedSalePayment, error) {
 	if len(seed) == 0 {
 		return nil, fmt.Errorf("la venta no tiene pagos")
 	}
 
-	var sum int64
+	var sum float64
 	rows := make([]seedSalePayment, 0, len(seed))
 	for _, payment := range seed {
-		if payment.Amount <= 0 {
+		amount := money.Round(payment.Amount)
+		if amount <= 0 {
 			return nil, fmt.Errorf("el monto del pago debe ser mayor que cero")
 		}
 
 		row := payment
+		row.Amount = amount
 		switch payment.Method {
 		case models.PaymentEfectivo:
-			if payment.Received == nil || *payment.Received < payment.Amount {
+			if payment.Received == nil || *payment.Received < amount {
 				return nil, fmt.Errorf("el efectivo recibido no cubre el pago")
 			}
-			change := *payment.Received - payment.Amount
+			received := money.Round(*payment.Received)
+			change := money.Round(received - amount)
+			row.Received = &received
 			row.Change = &change
 		case models.PaymentTransferencia:
 			if payment.Reference == nil || *payment.Reference == "" {
@@ -549,12 +560,12 @@ func buildSeedSalePayments(
 			}
 		}
 
-		sum += payment.Amount
+		sum += amount
 		rows = append(rows, row)
 	}
 
-	if sum != total {
-		return nil, fmt.Errorf("los pagos suman %d y el total es %d", sum, total)
+	if !money.Equal(sum, total) {
+		return nil, fmt.Errorf("los pagos suman %.2f y el total es %.2f", sum, total)
 	}
 
 	return rows, nil

@@ -39,8 +39,8 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	client.AssertDatabaseHas("sales", db.Values{
 		"consecutive_number": "POS-0004",
 		"discount_total":     5000,
-		"subtotal":           100840,
-		"tax_total":          19160,
+		"subtotal":           100840.34,
+		"tax_total":          19159.66,
 		"total":              120000,
 	})
 	client.AssertDatabaseHas("sales", db.Values{
@@ -56,8 +56,8 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	})
 	client.AssertDatabaseHas("sales", db.Values{
 		"consecutive_number": "POS-0009",
-		"subtotal":           57563,
-		"tax_total":          1437,
+		"subtotal":           57563.03,
+		"tax_total":          1436.97,
 		"total":              59000,
 	})
 
@@ -74,8 +74,8 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 		"unit_price":    125000,
 		"tax_type":      "gravado",
 		"tax_rate":      19,
-		"tax_total":     19160,
-		"base_total":    100840,
+		"tax_total":     19159.66,
+		"base_total":    100840.34,
 		"discount_rate": "4.00",
 		"total":         120000,
 	})

@@ -13,7 +13,7 @@ import (
 	"app/tests"
 )
 
-func consultationProduct(t *testing.T, client *laraveltest.Client, stock int64, salePrice *int64) models.Product {
+func consultationProduct(t *testing.T, client *laraveltest.Client, stock int64, salePrice *float64) models.Product {
 	t.Helper()
 
 	return client.Create(factories.Product, func(product *models.Product) {
@@ -31,7 +31,7 @@ func TestVetsCanCreateConsultations(t *testing.T) {
 	pet := client.Create(factories.Pet, func(pet *models.Pet) {
 		pet.CurrentWeightKg = decimalPtr("10.00")
 	})
-	price := int64(20000)
+	price := 20000.0
 	product := consultationProduct(t, client, 10, &price)
 
 	payload := consultationPayload(pet.ID.String())
@@ -172,7 +172,7 @@ func TestConsultationsGroupRepeatedLines(t *testing.T) {
 	client := tests.New(t)
 	_, token, _ := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
-	price := int64(10000)
+	price := float64(10000)
 	product := consultationProduct(t, client, 10, &price)
 
 	payload := consultationPayload(pet.ID.String())
@@ -199,7 +199,7 @@ func TestConsultationsKeepDifferentAdministrationRoutes(t *testing.T) {
 	client := tests.New(t)
 	_, token, _ := vetWithProfile(t, client)
 	pet := client.Create(factories.Pet)
-	price := int64(10000)
+	price := float64(10000)
 	product := consultationProduct(t, client, 10, &price)
 
 	payload := consultationPayload(pet.ID.String())
@@ -228,7 +228,7 @@ func TestConsultationsRejectInsufficientStock(t *testing.T) {
 		pet.CurrentWeightKg = decimalPtr("10.00")
 	})
 	appointment := createAppointment(t, client, pet, profile, "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00", models.AppointmentProgramada)
-	price := int64(10000)
+	price := float64(10000)
 	product := consultationProduct(t, client, 1, &price)
 
 	payload := consultationPayload(pet.ID.String())
