@@ -174,7 +174,7 @@ func productCatalog() []seedProduct {
 		gravadoProduct(14, "JERINGA-5ML", "JERINGA 5 ML", "CAJA DE JERINGAS DESECHABLES", models.ProductCategoryInsumo, models.ProductUnitCaja, 15000, 26000, 20, 5),
 		gravadoProduct(15, "GASA-ESTERIL", "GASA ESTERIL", "CAJA DE GASAS ESTERILES", models.ProductCategoryInsumo, models.ProductUnitCaja, 8000, 16000, 25, 5),
 		gravadoProduct(16, "GUANTES-EXAMEN", "GUANTES DE EXAMEN", "CAJA DE GUANTES DESECHABLES", models.ProductCategoryInsumo, models.ProductUnitCaja, 20000, 32000, 18, 5),
-		gravadoProduct(17, "ALCOHOL-500", "ALCOHOL 500 ML", "ALCOHOL ANTISEPTICO", models.ProductCategoryInsumo, models.ProductUnitFrasco, 6000, 12000, 30, 10),
+		gravadoProduct(17, "ALCOHOL-500", "ALCOHOL 500 ML", "ALCOHOL ANTISEPTICO", models.ProductCategoryInsumo, models.ProductUnitFrasco, 6000, 9000, 30, 10),
 
 		service(18, "CONSULTA-GENERAL", "CONSULTA GENERAL", "CONSULTA MEDICA GENERAL", models.ProductCategoryConsulta, 50000),
 		service(19, "CONSULTA-ESPECIALIZADA", "CONSULTA ESPECIALIZADA", "CONSULTA CON ESPECIALISTA", models.ProductCategoryConsulta, 80000),
