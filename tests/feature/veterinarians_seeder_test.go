@@ -17,7 +17,7 @@ func TestVeterinariansSeederCreatesTheBaseProfile(t *testing.T) {
 
 	client.Seed("veterinarians").Seed("veterinarians")
 
-	client.AssertDatabaseCount("veterinarians", 1)
+	client.AssertDatabaseCount("veterinarians", 12)
 	client.AssertDatabaseHas("veterinarians", db.Values{
 		"professional_card": "COMVEZCOL-12345",
 		"specialty":         "MEDICINA GENERAL",

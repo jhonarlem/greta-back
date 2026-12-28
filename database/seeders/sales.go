@@ -31,14 +31,17 @@ type seedSalePayment struct {
 }
 
 type seedSale struct {
-	PetName      string
-	ConsultedAt  *time.Time
-	Customer     string
-	IsElectronic bool
-	Items        []seedSaleItem
-	Payments     []seedSalePayment
-	Status       models.SaleStatus
-	VoidReason   string
+	PetName          string
+	ConsultedAt      *time.Time
+	Customer         string
+	CustomerDocument string
+	NoteKey          string
+	CreatedDaysAgo   int
+	IsElectronic     bool
+	Items            []seedSaleItem
+	Payments         []seedSalePayment
+	Status           models.SaleStatus
+	VoidReason       string
 }
 
 type seedSaleLine struct {
@@ -56,18 +59,9 @@ type seedSaleLine struct {
 	Total        float64
 }
 
-// sales deja diez ventas de ejemplo: tres de consulta y siete de mostrador
-// Una de las de mostrador es electronica para probar el modo hibrido de Factus
-// Se puede correr varias veces porque se salta si ya hay ventas sembradas
+// sales deja ventas base y ventas adicionales de demostracion.
+// Las base solo se crean si no existe POS-0001; las extra se buscan por NoteKey.
 func sales(ctx context.Context) error {
-	exists, err := model.Query[models.Sale]().Exists(ctx)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil
-	}
-
 	if err := laravel.CallSeeder(ctx, "consultations"); err != nil {
 		return err
 	}
@@ -132,17 +126,7 @@ func sales(ctx context.Context) error {
 		"MICHI": michi,
 	}
 
-	directSKUs := []string{
-		"ALIMENTO-ADULTO-15",
-		"ARENA-GATO-10",
-		"COLLAR-ANTIPULGAS",
-		"JUGUETE-MORDEDOR",
-		"CORREA-ARNES",
-		"SHAMPOO-ANTIPULGAS",
-		"ALCOHOL-500",
-		"CONSULTA-GENERAL",
-	}
-	rows, err := model.Query[models.Product]().WhereIn("sku", directSKUs).Get(ctx)
+	rows, err := model.Query[models.Product]().Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -153,124 +137,30 @@ func sales(ctx context.Context) error {
 		productsByID[product.ID] = product
 	}
 
-	received30 := 50000.0
-	received120 := 150000.0
-	received20 := 25000.0
-	received50 := 50000.0
-	auth1 := "AUTH-0001"
-	auth2 := "AUTH-0002"
-	auth3 := "AUTH-0003"
-	trf1 := "TRF-0001"
-	trf2 := "TRF-0002"
-	trf3 := "TRF-0003"
-	trf4 := "TRF-0004"
-
-	seed := []seedSale{
-		{
-			PetName:     "LUNA",
-			ConsultedAt: preventiveConsultationTime(2026, 11, 5, 14, 30),
-			Payments: []seedSalePayment{
-				{Method: models.PaymentEfectivo, Amount: 30000, Received: &received30},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			PetName:     "MICHI",
-			ConsultedAt: preventiveConsultationTime(2026, 4, 18, 16, 0),
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTarjeta, Amount: 38000, Reference: &auth1},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			PetName:     "LUNA",
-			ConsultedAt: preventiveConsultationTime(2026, 3, 10, 14, 0),
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTransferencia, Amount: 12000, Reference: &trf1},
-			},
-			Status:     models.SaleAnulado,
-			VoidReason: "PRUEBA DE ANULACION",
-		},
-		{
-			Customer: "OWNER",
-			Items: []seedSaleItem{
-				{SKU: "ALIMENTO-ADULTO-15", Quantity: numeric.MustParse("1.00"), Discount: 5000},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentEfectivo, Amount: 120000, Received: &received120},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer: "OWNER",
-			Items: []seedSaleItem{
-				{SKU: "ARENA-GATO-10", Quantity: numeric.MustParse("2.00")},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTransferencia, Amount: 76000, Reference: &trf2},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer:     "FINAL",
-			IsElectronic: true,
-			Items: []seedSaleItem{
-				{SKU: "COLLAR-ANTIPULGAS", Quantity: numeric.MustParse("1.00")},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTarjeta, Amount: 35000, Reference: &auth2},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer: "FINAL",
-			Items: []seedSaleItem{
-				{SKU: "JUGUETE-MORDEDOR", Quantity: numeric.MustParse("2.00")},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentEfectivo, Amount: 20000, Received: &received20},
-				{Method: models.PaymentTransferencia, Amount: 24000, Reference: &trf3},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer: "OWNER",
-			Items: []seedSaleItem{
-				{SKU: "CORREA-ARNES", Quantity: numeric.MustParse("1.00"), Discount: 5000},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentEfectivo, Amount: 50000, Received: &received50},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer: "FINAL",
-			Items: []seedSaleItem{
-				{SKU: "SHAMPOO-ANTIPULGAS", Quantity: numeric.MustParse("1.00")},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTransferencia, Amount: 28000, Reference: &trf4},
-			},
-			Status: models.SalePagado,
-		},
-		{
-			Customer: "OWNER",
-			Items: []seedSaleItem{
-				{SKU: "CONSULTA-GENERAL", Quantity: numeric.MustParse("1.00")},
-				{SKU: "ALCOHOL-500", Quantity: numeric.MustParse("1.00")},
-			},
-			Payments: []seedSalePayment{
-				{Method: models.PaymentTarjeta, Amount: 59000, Reference: &auth3},
-			},
-			Status: models.SalePagado,
-		},
-	}
-
 	taxResponsible := settings.IsVatResponsible
-	voidedAt := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
+	voidedAt := seedNow(ctx).AddDate(0, 0, -1)
+
+	var seed []seedSale
+	legacyExists, err := model.Query[models.Sale]().WhereEq("consecutive_number", "POS-0001").Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if !legacyExists {
+		seed = append(seed, baseSales()...)
+	}
+	seed = append(seed, seedExtraSales()...)
 
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		for _, item := range seed {
+			if item.NoteKey != "" {
+				seeded, err := model.Query[models.Sale]().WhereEq("notes", item.NoteKey).Exists(ctx)
+				if err != nil {
+					return err
+				}
+				if seeded {
+					continue
+				}
+			}
 			var lines []seedSaleLine
 			var party models.ThirdParty
 			var consultationID *uuid.UUID
@@ -305,7 +195,16 @@ func sales(ctx context.Context) error {
 				}
 			} else {
 				party = owner
-				if item.Customer == "FINAL" {
+				if item.CustomerDocument != "" {
+					found, err := model.Query[models.ThirdParty]().
+						With("municipality").
+						WhereEq("document_number", item.CustomerDocument).
+						First(ctx)
+					if err != nil {
+						return err
+					}
+					party = found
+				} else if item.Customer == "FINAL" {
 					party = consumidor
 				}
 
@@ -376,6 +275,13 @@ func sales(ctx context.Context) error {
 			if item.IsElectronic {
 				reference := consecutive
 				sale.ReferenceCode = &reference
+			}
+			if item.NoteKey != "" {
+				note := item.NoteKey
+				sale.Notes = &note
+			}
+			if item.CreatedDaysAgo > 0 {
+				sale.CreatedAt = seedNow(ctx).AddDate(0, 0, -item.CreatedDaysAgo)
 			}
 			if item.Status == models.SaleAnulado {
 				sale.VoidedByUserID = &adminUser.ID
@@ -535,10 +441,26 @@ func buildSeedSalePayments(
 		return nil, fmt.Errorf("la venta no tiene pagos")
 	}
 
+	autoIndex := -1
+	var explicitSum float64
+	for index, payment := range seed {
+		if payment.Amount == 0 {
+			if autoIndex >= 0 {
+				return nil, fmt.Errorf("solo un pago puede calcular el monto automaticamente")
+			}
+			autoIndex = index
+			continue
+		}
+		explicitSum += money.Round(payment.Amount)
+	}
+
 	var sum float64
 	rows := make([]seedSalePayment, 0, len(seed))
-	for _, payment := range seed {
+	for index, payment := range seed {
 		amount := money.Round(payment.Amount)
+		if index == autoIndex {
+			amount = money.Round(total - explicitSum)
+		}
 		if amount <= 0 {
 			return nil, fmt.Errorf("el monto del pago debe ser mayor que cero")
 		}
@@ -547,12 +469,15 @@ func buildSeedSalePayments(
 		row.Amount = amount
 		switch payment.Method {
 		case models.PaymentEfectivo:
-			if payment.Received == nil || *payment.Received < amount {
+			receivedValue := amount
+			if payment.Received != nil {
+				receivedValue = money.Round(*payment.Received)
+			}
+			if receivedValue < amount {
 				return nil, fmt.Errorf("el efectivo recibido no cubre el pago")
 			}
-			received := money.Round(*payment.Received)
-			change := money.Round(received - amount)
-			row.Received = &received
+			change := money.Round(receivedValue - amount)
+			row.Received = &receivedValue
 			row.Change = &change
 		case models.PaymentTransferencia:
 			if payment.Reference == nil || *payment.Reference == "" {
