@@ -15,6 +15,7 @@ import (
 
 type seedPreventiveTreatment struct {
 	PetName          string
+	VetEmail         string
 	ConsultationAt   *time.Time
 	Type             models.PreventiveTreatmentType
 	BiologicalName   string
@@ -180,7 +181,10 @@ func preventiveTreatments(ctx context.Context) error {
 		},
 	}
 
-	return createSeedPreventiveTreatments(ctx, seed, pets, veterinarian)
+	if err := createSeedPreventiveTreatments(ctx, seed, pets, veterinarian); err != nil {
+		return err
+	}
+	return seedExtraPreventiveTreatments(ctx)
 }
 
 func createSeedPreventiveTreatments(
@@ -188,9 +192,16 @@ func createSeedPreventiveTreatments(
 	seed []seedPreventiveTreatment,
 	pets map[string]models.Pet,
 	veterinarian models.Veterinarian,
+	vetsByEmail ...map[string]uuid.UUID,
 ) error {
 	for _, item := range seed {
 		pet := pets[item.PetName]
+		vetID := veterinarian.ID
+		if item.VetEmail != "" && len(vetsByEmail) > 0 {
+			if id, ok := vetsByEmail[0][item.VetEmail]; ok {
+				vetID = id
+			}
+		}
 
 		var consultationID *uuid.UUID
 		if item.ConsultationAt != nil {
@@ -225,7 +236,7 @@ func createSeedPreventiveTreatments(
 			"application_date": item.ApplicationDate,
 		}, db.Values{
 			"consultation_id":   consultationID,
-			"veterinarian_id":   veterinarian.ID,
+			"veterinarian_id":   vetID,
 			"type":              item.Type,
 			"biological_name":   item.BiologicalName,
 			"laboratory":        laboratory,

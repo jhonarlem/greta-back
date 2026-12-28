@@ -18,9 +18,9 @@ func TestMedicalHistorySeederCreatesTheFullHistory(t *testing.T) {
 
 	client.Seed("medical_history").Seed("medical_history")
 
-	client.AssertDatabaseCount("consultations", 23)
-	client.AssertDatabaseCount("consultation_products", 13)
-	client.AssertDatabaseCount("preventive_treatments", 18)
+	client.AssertDatabaseCount("consultations", 85)
+	client.AssertDatabaseCount("consultation_products", 71)
+	client.AssertDatabaseCount("preventive_treatments", 102)
 
 	client.AssertDatabaseHas("consultations", db.Values{
 		"reason":       "PRIMERA VISITA",
@@ -37,19 +37,19 @@ func TestMedicalHistorySeederCreatesTheFullHistory(t *testing.T) {
 		"type":             "vacuna",
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "VAC-POLIVALENTE",
+		"name":          "VACUNA POLIVALENTE CANINA",
 		"current_stock": numeric.FromInt(4),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "VAC-ANTIRRABICA",
+		"name":          "VACUNA ANTIRRABICA",
 		"current_stock": numeric.FromInt(7),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "DESP-CANINO",
+		"name":          "DESPARASITANTE CANINO",
 		"current_stock": numeric.FromInt(18),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "SHAMPOO-ANTIPULGAS",
+		"name":          "SHAMPOO ANTIPULGAS",
 		"current_stock": numeric.FromInt(8),
 	})
 	client.AssertDatabaseHas("pets", db.Values{

@@ -17,8 +17,11 @@ func TestUsersSeederCreatesTheBaseAccounts(t *testing.T) {
 
 	client.Seed("users").Seed("users")
 
-	client.AssertDatabaseCount("users", 4)
+	client.AssertDatabaseCount("users", 40)
 	client.AssertDatabaseHas("users", db.Values{"email": "admin@greta.com", "name": "ADMINISTRADOR", "role": "admin", "is_active": true})
+	client.AssertDatabaseHas("users", db.Values{"email": "laura.martinez@gmail.com", "name": "LAURA MARTINEZ", "role": "propietario", "is_active": true})
+	client.AssertDatabaseHas("users", db.Values{"email": "camila.rojas@greta.com", "name": "DRA. CAMILA ROJAS", "role": "veterinario", "is_active": true})
+	client.PostJSON("/api/v1/auth/login", map[string]any{"email": "laura.martinez@gmail.com", "password": "password"}).AssertOK()
 	client.AssertDatabaseHas("users", db.Values{"email": "veterinario@greta.com", "name": "VETERINARIO", "role": "veterinario", "is_active": true})
 	client.AssertDatabaseHas("users", db.Values{"email": "propietario@greta.com", "name": "PROPIETARIO", "role": "propietario", "is_active": true})
 	client.AssertDatabaseHas("users", db.Values{"email": "propietario.inactivo@greta.com", "name": "PROPIETARIO INACTIVO", "role": "propietario", "is_active": false})
@@ -37,7 +40,7 @@ func TestUsersSeederUppercasesExistingNames(t *testing.T) {
 
 	client.Seed("users")
 
-	client.AssertDatabaseCount("users", 4)
+	client.AssertDatabaseCount("users", 40)
 	client.AssertDatabaseHas("users", db.Values{
 		"email": "admin@greta.com",
 		"name":  "ADMINISTRADOR",

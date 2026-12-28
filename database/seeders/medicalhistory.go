@@ -64,10 +64,10 @@ func medicalHistory(ctx context.Context) error {
 	}
 
 	skus := []string{
-		"VAC-POLIVALENTE",
-		"DESP-CANINO",
-		"VAC-ANTIRRABICA",
-		"SHAMPOO-ANTIPULGAS",
+		skuVacunaPolivalente,
+		skuDesparasitanteCanino,
+		skuVacunaAntirrabica,
+		skuShampooAntipulgas,
 	}
 	rows, err := model.Query[models.Product]().WhereIn("sku", skus).Get(ctx)
 	if err != nil {
@@ -92,8 +92,8 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "INICIA ESQUEMA DE VACUNACION",
 			Observations:    "PRIMERA DOSIS DEL ESQUEMA",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-POLIVALENTE", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
-				{SKU: "DESP-CANINO", Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
+				{SKU: skuVacunaPolivalente, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuDesparasitanteCanino, Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
 			},
 		},
 		{
@@ -109,7 +109,7 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "SEGUNDA DOSIS POLIVALENTE",
 			Observations:    "SIN REACCIONES",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-POLIVALENTE", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaPolivalente, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{
@@ -125,7 +125,7 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "TERCERA DOSIS POLIVALENTE",
 			Observations:    "ESQUEMA INICIAL COMPLETO",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-POLIVALENTE", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaPolivalente, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{
@@ -141,7 +141,7 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "VACUNA ANTIRRABICA",
 			Observations:    "SIN REACCIONES",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-ANTIRRABICA", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaAntirrabica, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{
@@ -170,7 +170,7 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "SHAMPOO MEDICADO",
 			Observations:    "REVISAR ALIMENTACION",
 			Products: []seedConsultationProduct{
-				{SKU: "SHAMPOO-ANTIPULGAS", Quantity: numeric.MustParse("1.00"), Route: "TOPICA"},
+				{SKU: skuShampooAntipulgas, Quantity: numeric.MustParse("1.00"), Route: "TOPICA"},
 			},
 		},
 		{
@@ -186,7 +186,7 @@ func medicalHistory(ctx context.Context) error {
 			Treatment:       "INICIA ESQUEMA",
 			Observations:    "PRIMERA DOSIS DEL ESQUEMA",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-ANTIRRABICA", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaAntirrabica, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{

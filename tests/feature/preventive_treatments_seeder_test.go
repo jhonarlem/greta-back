@@ -17,7 +17,7 @@ func TestPreventiveTreatmentsSeederCreatesTheHistory(t *testing.T) {
 
 	client.Seed("preventive_treatments").Seed("preventive_treatments")
 
-	client.AssertDatabaseCount("preventive_treatments", 8)
+	client.AssertDatabaseCount("preventive_treatments", 92)
 	client.AssertDatabaseHas("preventive_treatments", db.Values{
 		"biological_name":  "VACUNA ANTIRRABICA",
 		"type":             "vacuna",

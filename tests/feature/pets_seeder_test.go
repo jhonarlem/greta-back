@@ -14,7 +14,10 @@ func TestPetsSeederCreatesTheBaseRecords(t *testing.T) {
 
 	client.Seed("pets").Seed("pets")
 
-	client.AssertDatabaseCount("pets", 2)
+	client.AssertDatabaseCount("pets", 59)
+	client.AssertDatabaseHas("pets", db.Values{"name": "ROCKY", "species": "perro", "status": "activa"})
+	client.AssertDatabaseHas("pets", db.Values{"name": "TORNADO", "species": "caballo", "status": "activa"})
+	client.AssertDatabaseHas("pets", db.Values{"name": "TOMAS", "species": "tortuga", "status": "activa"})
 	client.AssertDatabaseHas("pets", db.Values{
 		"name":    "LUNA",
 		"species": "perro",
