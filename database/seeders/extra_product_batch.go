@@ -1,0 +1,193 @@
+package seeders
+
+import (
+	"app/models"
+)
+
+func extraProductCatalog() []seedProduct {
+	rows := make([]seedProduct, 0, 125)
+	sequence := 200
+
+	addProducts := func(names []string, category models.ProductCategory, unit models.ProductUnit, exento bool, purchaseBase, saleBase float64, stockBase int64) {
+		for index, name := range names {
+			purchase := purchaseBase + float64(index%12)*1200
+			sale := saleBase + float64(index%9)*1300 + float64(index%4)*700
+			stock := stockBase + int64((index*7)%55)
+			row := gravadoProduct(sequence, "", name, "PRODUCTO VETERINARIO "+name, category, unit, purchase, sale, stock, 10)
+			if exento {
+				row.TaxType = models.TaxExento
+				row.TaxRate = 0
+			}
+			rows = append(rows, row)
+			sequence++
+		}
+	}
+
+	addServices := func(names []string, category models.ProductCategory, priceBase float64, step float64) {
+		for index, name := range names {
+			price := priceBase + float64(index%6)*step
+			rows = append(rows, service(sequence, "", name, "SERVICIO VETERINARIO "+name, category, price))
+			sequence++
+		}
+	}
+
+	addProducts([]string{
+		"VACUNA CONTRA PARVOVIRUS CANINO",
+		"VACUNA CONTRA CORONAVIRUS CANINO",
+		"VACUNA CONTRA HEPATITIS INFECCIOSA CANINA",
+		"VACUNA CONTRA PARAINFLUENZA CANINA",
+		"VACUNA CONTRA PANLEUCOPENIA FELINA",
+		"VACUNA CONTRA CALICIVIRUS FELINO",
+		"VACUNA CONTRA RINOTRAQUEITIS FELINA",
+		"VACUNA CONTRA CLOSTRIDIOSIS",
+		"VACUNA CONTRA BABESIA CANINA",
+	}, models.ProductCategoryMedicamento, models.ProductUnitDosis, true, 19000, 29000, 120)
+
+	addProducts([]string{
+		"ANTIPULGAS ORAL PARA PERRO",
+		"ANTIPULGAS ORAL PARA GATO",
+		"COLLAR REPELENTE DE GARRAPATAS",
+		"JABON ANTIMICOTICO VETERINARIO",
+		"ANTIBIOTICO OTICO CON CORTICOIDE",
+		"GOTAS OFTALMICAS ANTIBIOTICAS",
+		"GOTAS OFTALMICAS LUBRICANTES",
+		"ANTIHISTAMINICO ORAL",
+		"JARABE ANTITUSIGENO VETERINARIO",
+		"ANALGESICO ORAL PARA PERRO",
+		"ANTIINFLAMATORIO INYECTABLE",
+		"CORTICOIDE INYECTABLE",
+		"VITAMINA E SELENIO INYECTABLE",
+		"CALCIO BOROGLUCONATO",
+		"SOLUCION ELECTROLITICA ORAL",
+		"PROBIOTICO VETERINARIO",
+		"ANTIDIARREICO ORAL",
+		"ANTIEMETICO INYECTABLE",
+		"ANESTESICO LOCAL",
+		"SEDANTE ORAL VETERINARIO",
+		"ANTIMICOTICO ORAL",
+		"ANTIPROTOZOARIO ORAL",
+		"CARDIOTONICO ORAL",
+		"BRONCODILATADOR ORAL",
+		"INSULINA VETERINARIA",
+		"HEPARINA INYECTABLE",
+	}, models.ProductCategoryMedicamento, models.ProductUnitFrasco, false, 14000, 24000, 140)
+
+	addProducts([]string{
+		"ALIMENTO PERRO RAZAS PEQUENAS 3 KG",
+		"ALIMENTO PERRO RAZAS GRANDES 15 KG",
+		"ALIMENTO PERRO CONTROL DE PESO 10 KG",
+		"ALIMENTO GATO CACHORRO 2 KG",
+		"ALIMENTO GATO SENIOR 4 KG",
+		"ALIMENTO GATO ESTERILIZADO 5 KG",
+		"ALIMENTO PERRO DIABETICO 8 KG",
+		"ALIMENTO GATO HIPOALERGENICO 2 KG",
+		"SNACKS DENTALES PARA PERRO",
+		"SNACKS PARA CONEJOS",
+		"MEZCLA DE SEMILLAS PARA AVES",
+		"ALIMENTO PARA HAMSTER 500 G",
+	}, models.ProductCategoryAlimento, models.ProductUnitBolsa, false, 48000, 72000, 70)
+
+	addProducts([]string{
+		"COLLAR ISABELINO TALLA S",
+		"COLLAR ISABELINO TALLA M",
+		"COLLAR ISABELINO TALLA L",
+		"ARNES ANTITIRO TALLA S",
+		"ARNES ANTITIRO TALLA M",
+		"CORREA RETRACTIL 5 M",
+		"JUGUETE KONG MEDIANO",
+		"JUGUETE PELOTA CON SONIDO",
+		"CAMA TERMICA PARA GATOS",
+		"RASCADOR DE PARED PARA GATOS",
+		"MOCHILA TRANSPORTADORA",
+		"BOTELLA DISPENSADORA DE AGUA",
+	}, models.ProductCategoryAccesorio, models.ProductUnitUnidad, false, 22000, 38000, 65)
+
+	addProducts([]string{
+		"SHAMPOO BLANQUEADOR DE PELO",
+		"SHAMPOO ANTIMICOTICO",
+		"SHAMPOO PARA CACHORROS",
+		"ACONDICIONADOR DESENREDANTE",
+		"PERFUME FLORAL PARA MASCOTAS",
+		"LIMPIADOR DE LAGRIMAS",
+		"GEL LIMPIADOR DE PATAS",
+		"TOALLITAS ANTIPULGAS",
+		"CEPILLO DE CERDAS SUAVES",
+		"PEINE METALICO PARA PELO LARGO",
+		"CORTADORA ELECTRICA DE UÑAS",
+		"BOLSAS RECOLECTORAS X 120",
+		"ARENA SANITARIA AGLOMERANTE 4 KG",
+		"ARENA DE SILICE PARA GATOS 3 L",
+	}, models.ProductCategoryHigiene, models.ProductUnitUnidad, false, 18000, 31000, 90)
+
+	addProducts([]string{
+		"SONDA URINARIA TALLA 8",
+		"SONDA ENDOTRAQUEAL 4 MM",
+		"EQUIPO DE VENOCLISIS",
+		"LLAVE DE TRES VIAS",
+		"CINTA ADHESIVA MEDICA",
+		"GORRO QUIRURGICO",
+		"MASCARILLA QUIRURGICA",
+		"BATA QUIRURGICA DESECHABLE",
+		"PAÑO QUIRURGICO ESTERIL",
+		"SUTURA NO ABSORBIBLE 4-0",
+		"HOJA DE BISTURI 15",
+		"TUBO DE ENSAYO ESTERIL",
+	}, models.ProductCategoryInsumo, models.ProductUnitCaja, false, 16000, 28000, 130)
+
+	addProducts([]string{
+		"KIT DE TOMA DE MUESTRAS",
+		"CAJA TERMICA DE TRANSPORTE",
+		"BALANZA DIGITAL PARA MASCOTAS",
+		"COLLAR GPS CON RASTREADOR",
+		"PLACA QR DE IDENTIFICACION",
+		"CAMILLA RIGIDA VETERINARIA",
+		"LANTERNA DE EXPLORACION",
+		"OTOSCOPIO VETERINARIO",
+	}, models.ProductCategoryOtro, models.ProductUnitUnidad, false, 38000, 62000, 50)
+
+	addServices([]string{
+		"CONSULTA NUTRICIONAL",
+		"CONSULTA DE COMPORTAMIENTO",
+		"CONSULTA PREQUIRURGICA",
+		"CONSULTA POSTQUIRURGICA",
+		"CONSULTA GERIATRICA",
+		"CONSULTA PEDIATRICA",
+		"CONSULTA DE REPRODUCCION",
+		"CONSULTA ONCOLOGICA",
+	}, models.ProductCategoryConsulta, 70000, 12000)
+
+	addServices([]string{
+		"ELECTROCARDIOGRAMA",
+		"PRUEBA DE COAGULACION",
+		"PERFIL TIROIDEO",
+		"PERFIL PANCREATICO",
+		"UROCULTIVO",
+		"ANTIGENO DE DIROFILARIA",
+		"RASPADO CUTANEO",
+		"BIOMETRIA HEMATICA",
+	}, models.ProductCategoryExamen, 68000, 9000)
+
+	addServices([]string{
+		"CASTRACION DE CONEJO",
+		"CIRUGIA DE FRACTURA",
+		"CIRUGIA DE HERNIA",
+		"CIRUGIA DE PIODERMA",
+		"AMPUTACION DE COLA",
+		"BIOPSIA DE PIEL",
+		"DRENAJE DE ABSCESO",
+		"RETIRO DE PUNTOS",
+	}, models.ProductCategoryProcedimiento, 220000, 45000)
+
+	addServices([]string{
+		"BAÑO ANTIPARASITARIO PREMIUM",
+		"PELUQUERIA DE RAZA MEDIANA",
+		"DESLANADO COMPLETO",
+		"CORTE DE PELO HIGIENICO",
+		"LIMPIEZA DE PLIEGUES FACIALES",
+		"MASAJE TERAPEUTICO",
+		"ACUPUNTURA VETERINARIA",
+		"TERAPIA FISICA POSTQUIRURGICA",
+	}, models.ProductCategoryOtroServicio, 55000, 12000)
+
+	return rows
+}

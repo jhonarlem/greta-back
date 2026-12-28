@@ -9,17 +9,16 @@ import (
 	"app/tests"
 )
 
-// El seeder deja diez ventas de ejemplo sin duplicar
-// Nueve quedan en el POS y una es electronica para probar el modo hibrido
+// El seeder deja ventas base y ventas adicionales de demostracion sin duplicar
 func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	client := tests.New(t)
 
 	resetSaleSequences(t, client)
 	client.Seed("sales").Seed("sales")
 
-	client.AssertDatabaseCount("sales", 10)
-	client.AssertDatabaseCount("sale_items", 11)
-	client.AssertDatabaseCount("sale_payments", 11)
+	client.AssertDatabaseCount("sales", 68)
+	client.AssertDatabaseCount("sale_items", 102)
+	client.AssertDatabaseCount("sale_payments", 69)
 
 	client.AssertDatabaseHas("sales", db.Values{
 		"consecutive_number": "POS-0001",
@@ -101,35 +100,35 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	})
 
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "ALIMENTO-ADULTO-15",
+		"name":          "ALIMENTO ADULTO 15 KG",
 		"current_stock": numeric.FromInt(11),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "ARENA-GATO-10",
+		"name":          "ARENA PARA GATO 10 KG",
 		"current_stock": numeric.FromInt(13),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "COLLAR-ANTIPULGAS",
+		"name":          "COLLAR ANTIPULGAS",
 		"current_stock": numeric.FromInt(5),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "JUGUETE-MORDEDOR",
+		"name":          "JUGUETE MORDEDOR",
 		"current_stock": numeric.FromInt(12),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "CORREA-ARNES",
+		"name":          "CORREA CON ARNES",
 		"current_stock": numeric.FromInt(4),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "SHAMPOO-ANTIPULGAS",
+		"name":          "SHAMPOO ANTIPULGAS",
 		"current_stock": numeric.FromInt(8),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "ALCOHOL-500",
+		"name":          "ALCOHOL 500 ML",
 		"current_stock": numeric.FromInt(29),
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "AMOXICILINA",
+		"name":          "AMOXICILINA 250 MG",
 		"current_stock": numeric.FromInt(0),
 	})
 }

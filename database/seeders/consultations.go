@@ -22,6 +22,7 @@ type seedConsultationProduct struct {
 
 type seedConsultation struct {
 	PetID           uuid.UUID
+	VetEmail        string
 	ConsultedAt     time.Time
 	WeightKg        string
 	TemperatureC    string
@@ -83,15 +84,7 @@ func consultations(ctx context.Context) error {
 		return err
 	}
 
-	skus := []string{
-		"VAC-ANTIRRABICA",
-		"VAC-POLIVALENTE",
-		"DESP-CANINO",
-		"MELOXICAM",
-		"AMOXICILINA",
-		"SHAMPOO-ANTIPULGAS",
-	}
-	rows, err := model.Query[models.Product]().WhereIn("sku", skus).Get(ctx)
+	rows, err := model.Query[models.Product]().Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -114,7 +107,7 @@ func consultations(ctx context.Context) error {
 			Treatment:       "VACUNA ANTIRRABICA",
 			Observations:    "ESQUEMA DE VACUNACION AL DIA",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-ANTIRRABICA", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaAntirrabica, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{
@@ -130,7 +123,7 @@ func consultations(ctx context.Context) error {
 			Treatment:       "DESPARASITANTE ORAL",
 			Observations:    "SE INDICA REPETIR EN 15 DIAS",
 			Products: []seedConsultationProduct{
-				{SKU: "DESP-CANINO", Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
+				{SKU: skuDesparasitanteCanino, Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
 			},
 		},
 		{
@@ -146,7 +139,7 @@ func consultations(ctx context.Context) error {
 			Treatment:       "MELOXICAM 5 MG",
 			Observations:    "REPOSO POR 5 DIAS",
 			Products: []seedConsultationProduct{
-				{SKU: "MELOXICAM", Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
+				{SKU: skuMeloxicam, Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
 			},
 		},
 		{
@@ -175,7 +168,7 @@ func consultations(ctx context.Context) error {
 			Treatment:       "VACUNA POLIVALENTE",
 			Observations:    "SIN REACCIONES",
 			Products: []seedConsultationProduct{
-				{SKU: "VAC-POLIVALENTE", Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
+				{SKU: skuVacunaPolivalente, Quantity: numeric.MustParse("1.00"), Route: "SUBCUTANEA"},
 			},
 		},
 		{
@@ -201,10 +194,10 @@ func consultations(ctx context.Context) error {
 			Reason:          "RASCADO DE OIDO",
 			Symptoms:        "SECRECION EN OIDO DERECHO",
 			Diagnosis:       "OTITIS EXTERNA",
-			Treatment:       "AMOXICILINA",
+			Treatment:       skuAmoxicilina,
 			Observations:    "LIMPIEZA CON SOLUCION FISIOLOGICA",
 			Products: []seedConsultationProduct{
-				{SKU: "AMOXICILINA", Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
+				{SKU: skuAmoxicilina, Quantity: numeric.MustParse("1.00"), Route: "ORAL"},
 			},
 		},
 		{
@@ -220,7 +213,7 @@ func consultations(ctx context.Context) error {
 			Treatment:       "SHAMPOO MEDICADO",
 			Observations:    "REVISAR ALIMENTACION",
 			Products: []seedConsultationProduct{
-				{SKU: "SHAMPOO-ANTIPULGAS", Quantity: numeric.MustParse("1.00"), Route: "TOPICA"},
+				{SKU: skuShampooAntipulgas, Quantity: numeric.MustParse("1.00"), Route: "TOPICA"},
 			},
 		},
 		{
@@ -254,6 +247,12 @@ func consultations(ctx context.Context) error {
 	if err := createSeedConsultations(ctx, seed, veterinarian.ID, bySKU); err != nil {
 		return err
 	}
+	if err := seedExtraConsultations(ctx, bySKU); err != nil {
+		return err
+	}
+	if err := seedBulkConsultations(ctx, bySKU); err != nil {
+		return err
+	}
 
 	if err := model.Update(ctx, &luna, db.Values{"current_weight_kg": numeric.MustParse("12.50")}); err != nil {
 		return err
@@ -270,8 +269,15 @@ func createSeedConsultations(
 	seed []seedConsultation,
 	veterinarianID uuid.UUID,
 	bySKU map[string]models.Product,
+	vetsByEmail ...map[string]uuid.UUID,
 ) error {
 	for _, item := range seed {
+		vetID := veterinarianID
+		if item.VetEmail != "" && len(vetsByEmail) > 0 {
+			if id, ok := vetsByEmail[0][item.VetEmail]; ok {
+				vetID = id
+			}
+		}
 		weight := numeric.MustParse(item.WeightKg)
 		temperature := numeric.MustParse(item.TemperatureC)
 		symptoms := item.Symptoms
@@ -282,7 +288,7 @@ func createSeedConsultations(
 			"pet_id":       item.PetID,
 			"consulted_at": item.ConsultedAt,
 		}, db.Values{
-			"veterinarian_id":  veterinarianID,
+			"veterinarian_id":  vetID,
 			"consulted_at":     item.ConsultedAt,
 			"weight_kg":        weight,
 			"temperature_c":    temperature,

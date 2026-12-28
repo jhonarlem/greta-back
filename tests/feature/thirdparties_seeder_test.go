@@ -24,8 +24,13 @@ func TestThirdPartiesSeederCreatesTheBaseRecords(t *testing.T) {
 		t.Fatalf("no se encontró el municipio del consumidor final: %v", err)
 	}
 
-	client.AssertDatabaseCount("third_parties", 4)
-	client.AssertDatabaseCount("users", 4)
+	client.AssertDatabaseCount("third_parties", 50)
+	client.AssertDatabaseCount("users", 40)
+	client.AssertDatabaseHas("third_parties", db.Values{
+		"document_number": "1032456789",
+		"name":            "LAURA MARTINEZ",
+		"is_owner":        true,
+	})
 	client.AssertDatabaseHas("third_parties", db.Values{
 		"document_number": "1020304050",
 		"name":            "JUAN PEREZ",

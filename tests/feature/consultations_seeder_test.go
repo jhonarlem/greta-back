@@ -9,14 +9,14 @@ import (
 	"app/tests"
 )
 
-// El seeder deja diez consultas realistas sin duplicar
+// El seeder deja consultas realistas de varias mascotas sin duplicar
 func TestConsultationsSeederCreatesTheHistory(t *testing.T) {
 	client := tests.New(t)
 
 	client.Seed("consultations").Seed("consultations")
 
-	client.AssertDatabaseCount("consultations", 10)
-	client.AssertDatabaseCount("consultation_products", 6)
+	client.AssertDatabaseCount("consultations", 72)
+	client.AssertDatabaseCount("consultation_products", 64)
 	client.AssertDatabaseHas("consultations", db.Values{
 		"reason":    "CONTROL ANUAL",
 		"diagnosis": "PACIENTE SANO",
@@ -30,7 +30,7 @@ func TestConsultationsSeederCreatesTheHistory(t *testing.T) {
 		"unit_price":           25000,
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":           "VAC-ANTIRRABICA",
+		"name":          "VACUNA ANTIRRABICA",
 		"current_stock": numeric.FromInt(9),
 	})
 	client.AssertDatabaseHas("pets", db.Values{

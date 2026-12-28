@@ -8,23 +8,31 @@ import (
 	"app/tests"
 )
 
-// El seeder deja 20 productos y servicios sin duplicar
+// El seeder deja 250 productos y servicios veterinarios sin duplicar
 func TestProductsSeederCreatesTheCatalog(t *testing.T) {
 	client := tests.New(t)
 
 	client.Seed("products").Seed("products")
 
-	client.AssertDatabaseCount("products", 20)
+	client.AssertDatabaseCount("products", 250)
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":  "ALIMENTO-ADULTO-15",
+		"name": "ALIMENTO ADULTO 15 KG",
 		"kind": "producto",
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":  "CONSULTA-GENERAL",
+		"name": "CONSULTA GENERAL",
 		"kind": "servicio",
 	})
 	client.AssertDatabaseHas("products", db.Values{
-		"sku":  "EXAMEN-LABORATORIO",
+		"name":     "ESTERILIZACION CANINA HEMBRA",
+		"category": "procedimiento",
+	})
+	client.AssertDatabaseHas("products", db.Values{
+		"name": "BAÑO Y PELUQUERIA COMPLETA",
+		"kind": "servicio",
+	})
+	client.AssertDatabaseHas("products", db.Values{
+		"name": "EXAMEN DE LABORATORIO",
 		"kind": "servicio",
 	})
 }
@@ -39,6 +47,5 @@ func TestProductsSeederLeavesLowStockItems(t *testing.T) {
 	client.WithToken(token).
 		GetJSON("/api/v1/products?low_stock=true").
 		AssertOK().
-		AssertJSONCount("data", 1).
-		AssertJSONPath("data.0.sku", "AMOXICILINA")
+		AssertJSONCount("data", 4)
 }

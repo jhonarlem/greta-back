@@ -16,9 +16,9 @@ type Services struct {
 }
 
 func New(env *config.Env, app *laravel.App) Services {
-	hours := env.Int("API_TOKEN_TTL_HOURS", 168)
+	hours := env.Int("API_TOKEN_TTL_HOURS", 8)
 	if hours <= 0 {
-		hours = 168
+		hours = 8
 	}
 
 	location, err := time.LoadLocation(env.String("APP_TIMEZONE", "America/Bogota"))
