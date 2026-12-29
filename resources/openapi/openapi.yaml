@@ -153,8 +153,21 @@ paths:
       tags: [Users]
       operationId: listUsers
       summary: Listar usuarios
-      description: Solo admin. Paginado por fecha de creación descendente.
+      description: Solo admin. Paginado por fecha de creación descendente. Filtra por rol, estado y búsqueda.
       parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [admin, veterinario, propietario]
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
         - $ref: '#/components/parameters/Page'
       responses:
         '200':
