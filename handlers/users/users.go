@@ -3,6 +3,7 @@ package users
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -15,6 +16,12 @@ import (
 	"app/services"
 	"app/support/mensajes"
 )
+
+type IndexRequest struct {
+	Role   string `json:"role"`
+	Active *bool  `json:"active"`
+	Search string `json:"search"`
+}
 
 type StoreRequest struct {
 	Name                 string      `json:"name" transform:"uppercase"`
@@ -82,10 +89,38 @@ func (f *UpdateRequest) Rules() validation.Rules {
 	)
 }
 
-// Index lista los usuarios en paginas
+// Index lista los usuarios en paginas y permite filtrar por rol estado y busqueda
 // El orden es por fecha de creacion y luego por id para que la pagina sea estable
 func Index(r *web.Request) *web.Response {
-	page, err := model.Query[models.User]().
+	filters := IndexRequest{}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	query := model.Query[models.User]()
+
+	if filters.Role != "" {
+		switch models.Role(filters.Role) {
+		case models.RoleAdmin, models.RoleVeterinario, models.RolePropietario:
+			query = query.WhereEq("role", filters.Role)
+		default:
+			return web.Abortf(http.StatusUnprocessableEntity, mensajes.RolInvalido)
+		}
+	}
+
+	if filters.Active != nil {
+		query = query.WhereEq("is_active", *filters.Active)
+	}
+
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		pattern := "%" + search + "%"
+		query = query.WhereGroup(func(q *model.Builder[models.User]) *model.Builder[models.User] {
+			return q.WhereLike("name", pattern, false).
+				OrWhereLike("email", pattern, false)
+		})
+	}
+
+	page, err := query.
 		OrderByDesc("created_at").
 		OrderByDesc("id").
 		Paginate(r, r.Page(services.From(r).PageSize))
