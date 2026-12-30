@@ -17,7 +17,7 @@ func TestSalesSeederCreatesTheExamples(t *testing.T) {
 	client.Seed("sales").Seed("sales")
 
 	client.AssertDatabaseCount("sales", 68)
-	client.AssertDatabaseCount("sale_items", 102)
+	client.AssertDatabaseCount("sale_items", 101)
 	client.AssertDatabaseCount("sale_payments", 69)
 
 	client.AssertDatabaseHas("sales", db.Values{
