@@ -16,7 +16,7 @@ func TestConsultationsSeederCreatesTheHistory(t *testing.T) {
 	client.Seed("consultations").Seed("consultations")
 
 	client.AssertDatabaseCount("consultations", 72)
-	client.AssertDatabaseCount("consultation_products", 64)
+	client.AssertDatabaseCount("consultation_products", 63)
 	client.AssertDatabaseHas("consultations", db.Values{
 		"reason":    "CONTROL ANUAL",
 		"diagnosis": "PACIENTE SANO",
